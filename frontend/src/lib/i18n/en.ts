@@ -37,6 +37,7 @@ export const en: Dictionary = {
       compress: 'Compress',
       ocr: 'OCR',
       tools: 'All tools',
+      about: 'About',
     },
     privacyLong: 'Privacy and file retention',
     useLight: 'Use light theme',
@@ -115,6 +116,35 @@ export const en: Dictionary = {
     empty: 'No documents yet. Files you upload in this tab will appear here.',
     note: 'Only visible in this browser tab.',
     failed: 'Recent documents could not be loaded.',
+  },
+  about: {
+    title: 'A little dream, made real.',
+    hello: 'Hi, I’m',
+    portrait: 'Illustration of Hwasalty with glasses and a PDF Studio hoodie, making a peace sign',
+    story: [
+      'PDF Studio started as a little dream I had back in my college days: the dream of creating a free, useful, and accessible tool that everyone could use.',
+      'Years have passed, and today that little dream has finally become reality.',
+      'Built with Rust-powered backend technology, PDF Studio is designed with performance, efficiency, and reliability in mind.',
+    ],
+    valuesTitle: 'My philosophy is simple',
+    values: [
+      {
+        title: '100% free',
+        body: 'No subscriptions, no hidden fees, just free tools for everyone.',
+      },
+      {
+        title: 'Privacy and security',
+        body: 'Your documents deserve to be handled with care. Your privacy always matters.',
+      },
+      { title: 'Powered by Rust', body: 'Built with a modern, high-performance backend.' },
+    ],
+    closing: [
+      'I believe useful tools shouldn’t always come with a price tag.',
+      'This project is more than just software. It’s a dream from my college days, finally brought to life.',
+    ],
+    motto: 'Made with passion, shared with everyone.',
+    findMe: 'Find me here',
+    newTab: '(opens in a new tab)',
   },
   notFound: {
     title: 'Page not found',

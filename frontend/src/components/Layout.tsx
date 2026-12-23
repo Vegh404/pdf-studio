@@ -68,6 +68,7 @@ const LINKS = [
   { key: 'compress', to: '/tools/compress' },
   { key: 'ocr', to: '/tools/ocr' },
   { key: 'tools', to: '/tools' },
+  { key: 'about', to: '/about' },
 ] as const;
 
 export function Layout() {
@@ -155,7 +156,10 @@ export function Layout() {
       <footer className="mt-16 border-t border-line/70 bg-glass">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-6 text-sm sm:px-6">
           <p className="flex items-center gap-1.5 font-semibold">
-            © {new Date().getFullYear()} hwasalty
+            © {new Date().getFullYear()}
+            <Link to="/about" className="py-2 hover:text-brand hover:underline">
+              hwasalty
+            </Link>
             <Heart size={14} aria-hidden className="fill-ocr text-ocr" />
           </p>
           <Link to="/privacy" className="py-2 font-semibold text-muted hover:text-ink">

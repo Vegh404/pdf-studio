@@ -35,6 +35,7 @@ export const id = {
       compress: 'Kompres',
       ocr: 'OCR',
       tools: 'Semua tool',
+      about: 'Tentang',
     },
     privacyLong: 'Privasi dan masa simpan file',
     useLight: 'Gunakan tema terang',
@@ -113,6 +114,35 @@ export const id = {
     empty: 'Belum ada dokumen. File yang diunggah di tab ini akan muncul di sini.',
     note: 'Hanya terlihat di tab browser ini.',
     failed: 'Dokumen terakhir belum bisa dimuat.',
+  },
+  about: {
+    title: 'Mimpi kecil yang jadi nyata.',
+    hello: 'Hai, aku',
+    portrait: 'Ilustrasi Hwasalty berkacamata, memakai hoodie PDF Studio dan mengangkat dua jari',
+    story: [
+      'PDF Studio berawal dari mimpi kecilku semasa kuliah: membuat tool yang gratis, berguna, dan bisa dipakai siapa saja.',
+      'Bertahun-tahun berlalu, dan hari ini mimpi kecil itu akhirnya jadi kenyataan.',
+      'Dengan backend yang dibangun memakai Rust, PDF Studio dirancang agar cepat, efisien, dan bisa diandalkan.',
+    ],
+    valuesTitle: 'Prinsipku sederhana',
+    values: [
+      {
+        title: '100% gratis',
+        body: 'Tanpa langganan, tanpa biaya tersembunyi. Tool gratis untuk semua orang.',
+      },
+      {
+        title: 'Privasi dan keamanan',
+        body: 'Dokumenmu layak diperlakukan dengan hati-hati. Privasimu selalu penting.',
+      },
+      { title: 'Bertenaga Rust', body: 'Dibangun dengan backend modern berperforma tinggi.' },
+    ],
+    closing: [
+      'Aku percaya tool yang berguna tidak harus selalu berbayar.',
+      'Proyek ini lebih dari sekadar software. Ini mimpi dari masa kuliahku yang akhirnya terwujud.',
+    ],
+    motto: 'Dibuat sepenuh hati, dibagikan untuk semua.',
+    findMe: 'Temukan aku di sini',
+    newTab: '(terbuka di tab baru)',
   },
   notFound: {
     title: 'Halaman tidak ditemukan',

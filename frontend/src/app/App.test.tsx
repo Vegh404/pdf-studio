@@ -112,6 +112,22 @@ describe('kerangka aplikasi', () => {
     expect(localStorage.getItem('pdf-studio-theme')).toBe('dark');
   });
 
+  it('mengenalkan pembuatnya dalam dua bahasa', () => {
+    open('/');
+    fireEvent.click(screen.getByRole('link', { name: 'hwasalty' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Mimpi kecil/);
+    expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute(
+      'href',
+      'https://github.com/Vegh404',
+    );
+    expect(screen.getByRole('link', { name: /Instagram/ })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/hwasalty_',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/A little dream/);
+  });
+
   it('menangani alamat yang tidak dikenal', () => {
     open('/tidak-ada');
     expect(screen.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeInTheDocument();

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Layout } from '../components/Layout';
 import { useText } from '../lib/i18n';
+import { AboutPage } from '../pages/AboutPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PrivacyPage } from '../pages/PrivacyPage';
@@ -46,6 +47,7 @@ export function AppRoutes() {
             </Suspense>
           }
         />
+        <Route path="about" element={<AboutPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="privasi" element={<Navigate to="/privacy" replace />} />
         <Route path="*" element={<NotFoundPage />} />
