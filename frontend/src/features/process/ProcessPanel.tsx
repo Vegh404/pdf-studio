@@ -1,6 +1,6 @@
 import { LoaderCircle } from 'lucide-react';
 import type { ComponentType } from 'react';
-import type { Limits, ProcessOptions } from '../../lib/api';
+import { ApiError, errorMessage, type Limits, type ProcessOptions } from '../../lib/api';
 import { useText, type Message } from '../../lib/i18n';
 import type { PdfDocument, PdfSource } from '../pdf/pdf';
 import { usePdf } from '../pdf/usePdf';
@@ -26,6 +26,7 @@ export interface OptionsProps {
   jobId: string | null;
   limits: Limits;
   disabled: boolean;
+  completed: ProcessOptions | null;
   onRun: (options: ProcessOptions) => void;
 }
 
@@ -50,6 +51,7 @@ interface Props {
   queued: boolean;
   progress: number | null;
   error: Message | null;
+  completed: ProcessOptions | null;
   onRun: (options: ProcessOptions) => void;
 }
 
@@ -86,7 +88,9 @@ function SingleFile({
   sourceOf: Props['sourceOf'];
 }) {
   const t = useText();
-  const { document: pdf, error } = usePdf(sourceOf(item));
+  const { document: pdf, error: unreadable, restricted } = usePdf(sourceOf(item));
+  // Server menolak file seperti ini, jadi diberitahukan sebelum pengguna sempat menyuntingnya.
+  const error = restricted ? errorMessage(new ApiError('PASSWORD_PROTECTED')) : unreadable;
   const Form = FORMS[toolId];
   if (error) {
     return (
@@ -107,7 +111,19 @@ function SingleFile({
 
 export function ProcessPanel(props: Props) {
   const t = useText();
-  const { toolId, jobId, limits, items, sourceOf, busy, queued, progress, error, onRun } = props;
+  const {
+    toolId,
+    jobId,
+    limits,
+    items,
+    sourceOf,
+    busy,
+    queued,
+    progress,
+    error,
+    completed,
+    onRun,
+  } = props;
   const uploaded = items.filter((item) => item.state === 'done');
   const [first] = uploaded;
   if (!first) return null;
@@ -133,6 +149,7 @@ export function ProcessPanel(props: Props) {
           sourceOf={sourceOf}
           limits={limits}
           disabled={busy}
+          completed={completed}
           onRun={onRun}
         />
       )}

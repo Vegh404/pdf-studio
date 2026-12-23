@@ -22,6 +22,9 @@ struct Sheet {
     blocks: Vec<Block>,
 }
 
+/// Batas ukuran kertas Word: 0,1 sampai 22 inci.
+const PAPER_POINTS: (f32, f32) = (7.2, 1584.0);
+
 pub fn write(pages: Vec<Page>, output: &Path) -> Result<()> {
     let sheets: Vec<Sheet> = pages.into_iter().map(prepare).collect();
     let body = body_size(
@@ -98,6 +101,7 @@ pub fn write(pages: Vec<Page>, output: &Path) -> Result<()> {
 
 fn prepare(mut page: Page) -> Sheet {
     let (width, height) = (page.width, page.height);
+    let paper = |side: f32| side.clamp(PAPER_POINTS.0, PAPER_POINTS.1);
     if page.glyph_count() > 0 {
         // Gambar latar sehalaman penuh akan mendorong semua teks ke halaman berikutnya.
         page.pictures
@@ -120,8 +124,8 @@ fn prepare(mut page: Page) -> Sheet {
             y1: height - 56.0,
         });
     Sheet {
-        width,
-        height,
+        width: paper(width),
+        height: paper(height),
         content,
         blocks,
     }
@@ -132,7 +136,8 @@ fn same_size(a: &Sheet, b: &Sheet) -> bool {
 }
 
 fn margins(sheet: &Sheet) -> (f32, f32, f32, f32) {
-    let limit = |value: f32, side: f32| value.clamp(18.0, side * 0.3);
+    // Pada halaman kecil, seperti label, 30% sisinya bisa lebih sempit dari margin terkecil.
+    let limit = |value: f32, side: f32| value.max(18.0).min(side * 0.3);
     let left = limit(sheet.content.x0, sheet.width);
     let right = limit(sheet.width - sheet.content.x1, sheet.width);
     let top = limit(sheet.content.y0, sheet.height);

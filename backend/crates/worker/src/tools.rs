@@ -586,19 +586,27 @@ impl Work<'_> {
         };
 
         let done = AtomicU32::new(0);
-        let results: Vec<OcrPage> = stream::iter(1..=pages)
+        let results: Vec<_> = stream::iter(1..=pages)
             .map(|page| {
                 let (source, done) = (&source, &done);
                 async move {
-                    let result = self.ocr_page(source, page, languages).await?;
-                    let done = done.fetch_add(1, Ordering::Relaxed) + 1;
-                    set_progress(self.pool, task, (done * 95 / pages) as u8).await?;
-                    Ok::<_, AppError>(result)
+                    let result = async {
+                        let result = self.ocr_page(source, page, languages).await?;
+                        let done = done.fetch_add(1, Ordering::Relaxed) + 1;
+                        set_progress(self.pool, task, (done * 95 / pages) as u8).await?;
+                        Ok(result)
+                    }
+                    .await;
+                    if result.is_err() {
+                        self.run.cancel.cancel();
+                    }
+                    result
                 }
             })
             .buffered(self.limits.ocr_parallel_pages)
-            .try_collect()
-            .await?;
+            .collect()
+            .await;
+        let results = all_or_cause(results)?;
 
         let mut report = OcrReport {
             pages,
@@ -769,6 +777,21 @@ impl Work<'_> {
     }
 }
 
+/// Satu halaman yang gagal menghentikan halaman lain, tetapi semuanya tetap ditunggu supaya tidak ada
+/// proses anak yang masih memegang file kerja. Yang dilaporkan adalah penyebabnya, bukan halaman yang
+/// ikut dihentikan.
+fn all_or_cause<T>(results: Vec<Result<T, AppError>>) -> Result<Vec<T>, AppError> {
+    let (mut values, mut cause) = (Vec::with_capacity(results.len()), None);
+    for result in results {
+        match result {
+            Ok(value) => values.push(value),
+            Err(error) if matches!(cause, None | Some(AppError::JobLocked)) => cause = Some(error),
+            Err(_) => {}
+        }
+    }
+    cause.map_or(Ok(values), Err)
+}
+
 fn stem(name: &str) -> String {
     let base = match name.rsplit_once('.') {
         Some((base, _)) if !base.is_empty() => base,
@@ -800,5 +823,22 @@ impl Names {
             copy += 1;
         }
         name
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_failing_page_is_reported_instead_of_the_stopped_ones() {
+        let failed = || Err::<u8, _>(AppError::ProcessingTimeout);
+        let stopped = || Err(AppError::JobLocked);
+        let cause = |results| all_or_cause(results).unwrap_err().code();
+        assert_eq!(all_or_cause::<u8>(vec![Ok(1), Ok(2)]).unwrap(), [1, 2]);
+        let expected = AppError::ProcessingTimeout.code();
+        assert_eq!(cause(vec![Ok(1), stopped(), failed(), stopped()]), expected);
+        assert_eq!(cause(vec![failed(), stopped()]), expected);
+        assert_eq!(cause(vec![stopped()]), AppError::JobLocked.code());
     }
 }

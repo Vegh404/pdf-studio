@@ -13,8 +13,9 @@ vi.mock('../../lib/api', async (original) => ({
 }));
 // PDF.js membutuhkan kanvas dan web worker yang tidak ada di jsdom.
 const PDF = { numPages: 4 };
+const opened = vi.hoisted(() => ({ restricted: false }));
 vi.mock('../pdf/usePdf', () => ({
-  usePdf: (source: unknown) => ({ document: source ? PDF : null, error: null }),
+  usePdf: (source: unknown) => ({ document: source ? PDF : null, error: null, ...opened }),
 }));
 vi.mock('../pdf/PageCanvas', () => ({ PageCanvas: () => null }));
 
@@ -80,6 +81,7 @@ const sent = async () => {
 };
 
 beforeEach(() => {
+  opened.restricted = false;
   vi.resetAllMocks();
   sessionStorage.clear();
   vi.mocked(api.startProcess).mockResolvedValue({ ...JOB, status: 'queued' });
@@ -115,6 +117,13 @@ describe('proses', () => {
   it('meminta minimal dua file untuk digabung', async () => {
     await open('merge');
     expect(screen.getByRole('button', { name: 'Gabungkan PDF' })).toBeDisabled();
+  });
+
+  it('memberi tahu file yang dibatasi pemiliknya sebelum mulai bekerja', async () => {
+    opened.restricted = true;
+    await open('edit');
+    expect(screen.getByText(/dibatasi pemiliknya/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /editor/i })).not.toBeInTheDocument();
   });
 
   it('memvalidasi rentang sebelum memisah', async () => {

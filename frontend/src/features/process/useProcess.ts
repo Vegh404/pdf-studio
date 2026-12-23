@@ -32,6 +32,7 @@ export function useProcess(jobId: string | null) {
 
   const job = query.data?.job;
   const failure = mutation.error ?? (job?.status === 'failed' ? job.error : null);
+  const finished = mutation.isSuccess && job?.status === 'completed';
   return {
     busy: mutation.isPending || isBusy(job?.status),
     queued: job?.status === 'queued',
@@ -39,6 +40,8 @@ export function useProcess(jobId: string | null) {
     report: job?.report ?? null,
     error: failure ? errorMessage(failure) : null,
     results: job?.status === 'completed' ? (query.data?.files ?? []) : [],
+    /** Permintaan dari halaman ini yang hasilnya sudah jadi. */
+    completed: finished ? mutation.variables : null,
     start: (options: ProcessOptions) => mutation.mutate(options),
   };
 }

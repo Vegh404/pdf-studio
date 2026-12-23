@@ -42,7 +42,7 @@ The edits are written to the job workspace, not to the database, and expire toge
 - **Cover boxes and cropping only hide content.** It can still be extracted from the file, so neither is a way to remove confidential data.
 - Signatures are pictures, not certified digital signatures. Editing a digitally signed PDF invalidates its signature.
 - The fonts cover Latin, Greek, and Cyrillic. Text with other characters, including CJK, emoji, and right-to-left scripts, is refused instead of being exported as empty boxes.
-- On pages that receive objects, form fields and comments become a fixed part of the page. Otherwise readers would draw them over the new objects.
+- On pages that receive objects, form fields and comments become a fixed part of the page. Otherwise readers would draw them over the new objects. The exception is a filled field whose stored appearance is empty: it stays a live field so its value is not lost, and it is drawn above the new objects.
 - Unsaved edits exist only in the open web page and are lost when it is closed or reloaded.
 
 ## OCR

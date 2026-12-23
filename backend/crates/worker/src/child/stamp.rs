@@ -3,6 +3,8 @@
 //! Posisi dihitung dalam ruang tampilan: nol di kiri atas halaman seperti yang terlihat pembaca,
 //! setelah crop dan rotasi. `View::matrix` memindahkannya ke koordinat PDF.
 
+use std::fmt::Write;
+
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, content::Content, dictionary};
 
 use super::Result;
@@ -94,9 +96,6 @@ impl View {
             .and_then(|value| rectangle(document, value))
             .and_then(|crop| intersect(crop, media))
             .unwrap_or(media);
-        let rotation = inherited(document, page, b"Rotate")
-            .and_then(|value| value.as_float().ok())
-            .map_or(0, |degrees| (degrees as i64).rem_euclid(360));
         let unit = document
             .get_dictionary(page)
             .and_then(|page| page.get_deref(b"UserUnit", document))
@@ -104,7 +103,13 @@ impl View {
             .ok()
             .filter(|unit| *unit > 0.0)
             .unwrap_or(1.0);
-        Self::new(visible, rotation, unit)
+        Self::new(visible, Self::rotation(document, page), unit)
+    }
+
+    fn rotation(document: &Document, page: ObjectId) -> i64 {
+        inherited(document, page, b"Rotate")
+            .and_then(|value| value.as_float().ok())
+            .map_or(0, |degrees| (degrees as i64).rem_euclid(360))
     }
 
     fn new([x0, y0, x1, y1]: [f32; 4], rotation: i64, unit: f32) -> Self {
@@ -125,7 +130,14 @@ impl View {
 
 /// Atribut halaman bisa diwarisi dari node induknya.
 fn inherited<'a>(document: &'a Document, page: ObjectId, key: &[u8]) -> Option<&'a Object> {
-    let mut dict = document.get_dictionary(page).ok()?;
+    ancestor(document, document.get_dictionary(page).ok()?, key)
+}
+
+fn ancestor<'a>(
+    document: &'a Document,
+    mut dict: &'a Dictionary,
+    key: &[u8],
+) -> Option<&'a Object> {
     for _ in 0..MAX_DEPTH {
         if let Ok(found) = dict.get_deref(key, document) {
             return Some(found);
@@ -258,27 +270,36 @@ pub fn flatten_annotations(document: &mut Document, page: ObjectId) -> Result<()
     else {
         return Ok(());
     };
-    let mut kept = Vec::new();
+    let rotation = View::rotation(document, page);
+    let (mut kept, mut drawing) = (Vec::new(), String::new());
     for annotation in annotations {
-        match appearance(document, &annotation) {
+        match appearance(document, &annotation, rotation) {
             Some((form, matrix)) => {
+                // Sebagian aplikasi tidak menulis jenisnya, dan `Do` mengabaikan stream seperti itu.
+                let dict = &mut document.get_object_mut(form)?.as_stream_mut()?.dict;
+                dict.set("Type", "XObject");
+                dict.set("Subtype", "Form");
                 let name = register(document, page, form)?;
-                append(
-                    document,
-                    page,
-                    format!("q\n{}/{name} Do\nQ\n", matrix.operator()),
-                )?;
+                write!(drawing, "q\n{}/{name} Do\nQ\n", matrix.operator())?;
             }
             None => kept.push(annotation),
         }
+    }
+    if !drawing.is_empty() {
+        append(document, page, drawing)?;
     }
     document.get_dictionary_mut(page)?.set("Annots", kept);
     Ok(())
 }
 
 /// Bentuk yang sedang ditampilkan sebuah anotasi beserta posisinya (ISO 32000, 12.5.5).
-fn appearance(document: &Document, annotation: &Object) -> Option<(ObjectId, Matrix)> {
+fn appearance(
+    document: &Document,
+    annotation: &Object,
+    rotation: i64,
+) -> Option<(ObjectId, Matrix)> {
     const HIDDEN: i64 = 1 << 1;
+    const NO_ROTATE: i64 = 1 << 4;
     const NO_VIEW: i64 = 1 << 5;
     let dict = document.dereference(annotation).ok()?.1.as_dict().ok()?;
     let flags = dict
@@ -305,6 +326,9 @@ fn appearance(document: &Document, annotation: &Object) -> Option<(ObjectId, Mat
         }
         _ => return None,
     };
+    if has_value(document, dict) && !shows_text(form) {
+        return None;
+    }
     let target = rectangle(document, dict.get_deref(b"Rect", document).ok()?)?;
     let area = rectangle(document, form.dict.get_deref(b"BBox", document).ok()?)?;
     let own = form
@@ -323,7 +347,41 @@ fn appearance(document: &Document, annotation: &Object) -> Option<(ObjectId, Mat
             (target[3] - target[1]) / (y1 - y0),
         ))
         .then(Matrix::translate(target[0], target[1]));
-    Some((id, fit))
+    if flags & NO_ROTATE == 0 {
+        return Some((id, fit));
+    }
+    // Catatan tempel tetap tegak: diputar balik dengan sudut kiri atas sebagai poros.
+    let upright = Matrix::translate(-target[0], -target[3])
+        .then(Matrix::rotate(rotation as f32))
+        .then(Matrix::translate(target[0], target[3]));
+    Some((id, fit.then(upright)))
+}
+
+/// Kolom teks atau pilihan yang sudah terisi.
+fn has_value(document: &Document, widget: &Dictionary) -> bool {
+    let kind = ancestor(document, widget, b"FT").and_then(|kind| kind.as_name().ok());
+    matches!(kind, Some(b"Tx" | b"Ch"))
+        && match ancestor(document, widget, b"V") {
+            Some(Object::String(value, _)) => !matches!(value.as_slice(), b"" | b"\xfe\xff"),
+            Some(Object::Array(values)) => !values.is_empty(),
+            Some(Object::Stream(_)) => true,
+            _ => false,
+        }
+}
+
+/// Tampilan kolom yang terisi bisa saja kosong karena pembuatnya mengandalkan pembaca PDF untuk
+/// menggambar nilainya. Kolom seperti itu dibiarkan hidup supaya isinya tidak hilang.
+fn shows_text(form: &Stream) -> bool {
+    let content = form
+        .get_plain_content_with_limit(MAX_CONTENT)
+        .ok()
+        .and_then(|content| Content::decode(&content).ok());
+    content.is_none_or(|content| {
+        content
+            .operations
+            .iter()
+            .any(|step| matches!(step.operator.as_str(), "Tj" | "TJ" | "'" | "\"" | "Do"))
+    })
 }
 
 #[cfg(test)]

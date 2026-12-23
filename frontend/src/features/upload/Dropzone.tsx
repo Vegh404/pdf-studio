@@ -58,7 +58,8 @@ export function Dropzone({ accept, multiple, hint, disabled, onFiles }: Props) {
         accept={accept.join(',')}
         multiple={multiple}
         onChange={(event) => {
-          onFiles([...(event.target.files ?? [])]);
+          // Jendela pemilih file bisa sudah terbuka sebelum area ini dinonaktifkan.
+          if (!disabled) onFiles([...(event.target.files ?? [])]);
           // Memungkinkan file yang sama dipilih lagi setelah dihapus.
           event.target.value = '';
         }}

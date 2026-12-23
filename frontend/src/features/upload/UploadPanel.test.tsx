@@ -154,6 +154,24 @@ describe('panel unggah', () => {
     expect(sessionStorage.getItem('pdf-studio-job-merge')).toBeNull();
   });
 
+  it('tidak menerima file baru sampai pengosongan selesai', async () => {
+    let finish: () => void = () => undefined;
+    const cancelled = new Promise<undefined>((resolve) => {
+      finish = () => resolve(undefined);
+    });
+    vi.mocked(api.cancelJob).mockReturnValue(cancelled);
+    open();
+    choose(pdf('a.pdf'));
+    expect(await screen.findByText(/Terunggah/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Batalkan dan kosongkan' }));
+    choose(pdf('b.pdf'));
+    expect(screen.queryByText('b.pdf')).not.toBeInTheDocument();
+    await act(async () => finish());
+    expect(screen.queryByText('a.pdf')).not.toBeInTheDocument();
+    choose(pdf('b.pdf'));
+    expect(await screen.findByText('b.pdf')).toBeInTheDocument();
+  });
+
   it('menutup daftar file ketika waktu habis', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

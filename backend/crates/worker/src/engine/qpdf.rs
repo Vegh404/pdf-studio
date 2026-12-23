@@ -141,10 +141,15 @@ impl Run<'_> {
             .map_err(|error| AppError::Internal(format!("list parts: {:?}", error.kind())))
     }
 
-    /// Menulis ulang tanpa object stream, bentuk yang bisa diolah penyunting gambar.
+    /// Menulis ulang tanpa object stream, bentuk yang bisa diolah lopdf.
+    ///
+    /// Daftar halaman disusun ulang: pohon yang rusak diperbaiki, dan halaman yang tercantum dua
+    /// kali menjadi dua objek sehingga suntingan pada salah satunya tidak mengubah yang lain.
     pub async fn normalize(&self, input: &Path, output: &Path) -> Result<(), AppError> {
         let mut list = args(&["--no-warn", "--object-streams=disable"]);
-        list.extend([input.into(), output.into()]);
+        list.push(input.into());
+        list.extend(args(&["--pages", ".", "1-z", "--"]));
+        list.push(output.into());
         Self::check_run(&self.qpdf(list).await?, "normalize")
     }
 

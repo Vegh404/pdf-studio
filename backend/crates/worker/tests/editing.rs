@@ -377,6 +377,139 @@ async fn form_fields_stay_visible_below_the_edits(pool: PgPool) {
     );
 }
 
+/// Kolom formulir dengan tampilan `look`, di 100,160 sampai 300,200 pada ruang tampilan.
+fn with_field(look: Stream, value: &str) -> Vec<u8> {
+    let mut doc = Document::load_mem(&numbered("H", 1)).unwrap();
+    let page = doc.page_iter().next().unwrap();
+    let look = doc.add_object(look);
+    let parent = doc.add_object(dictionary! {
+        "FT" => "Tx", "T" => Object::string_literal("nama"), "V" => Object::string_literal(value),
+    });
+    let widget = doc.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "Widget", "F" => 4, "Parent" => parent,
+        "Rect" => vec![100.into(), 642.into(), 300.into(), 682.into()],
+        "AP" => dictionary! { "N" => look },
+    });
+    let page = doc.get_dictionary_mut(page).unwrap();
+    page.set("Annots", vec![widget.into()]);
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    bytes
+}
+
+fn fields_left(pdf: &[u8]) -> usize {
+    let doc = Document::load_mem(pdf).unwrap();
+    let page = doc.page_iter().next().unwrap();
+    let page = doc.get_dictionary(page).unwrap();
+    page.get_deref(b"Annots", &doc)
+        .and_then(Object::as_array)
+        .map_or(0, Vec::len)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn filled_form_fields_never_lose_their_value(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let small = json!([{"type": "rect", "x": 10, "y": 10, "width": 5, "height": 5,
+        "color": "#ff0000"}]);
+    let bounds = || vec![0.into(), 0.into(), 200.into(), 40.into()];
+
+    // Sebagian aplikasi tidak menulis /Subtype pada tampilannya.
+    let untyped = Stream::new(
+        dictionary! { "BBox" => bounds() },
+        b"0 0.6275 0 rg 0 0 200 40 re f BT () Tj ET".to_vec(),
+    );
+    let (job, _) = lab
+        .job("edit", &[("a.pdf", &with_field(untyped, "isi"))])
+        .await;
+    let results = lab
+        .process(&job, edit(json!([{"page": 1, "objects": small}])))
+        .await;
+    assert_eq!(fields_left(&results[0].1), 0);
+    assert_near(
+        area_of(&render(&results[0].1, 1, SCALE), GREEN),
+        [100.0, 160.0, 300.0, 200.0],
+        0.5,
+        "isian",
+    );
+
+    // Tampilan tanpa teks: nilainya digambar sendiri oleh pembaca PDF, jadi kolomnya dipertahankan.
+    for (value, left) in [("isi", 1), ("", 0)] {
+        let empty = Stream::new(
+            dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => bounds() },
+            b"/Tx BMC EMC".to_vec(),
+        );
+        let (job, _) = lab
+            .job("edit", &[("a.pdf", &with_field(empty, value))])
+            .await;
+        let results = lab
+            .process(&job, edit(json!([{"page": 1, "objects": small}])))
+            .await;
+        assert_eq!(fields_left(&results[0].1), left, "{value:?}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn upright_notes_stay_upright_on_turned_pages(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let mut doc = Document::load_mem(&numbered("H", 1)).unwrap();
+    let page = doc.page_iter().next().unwrap();
+    let look = doc.add_object(Stream::new(
+        dictionary! {
+            "Type" => "XObject", "Subtype" => "Form",
+            "BBox" => vec![0.into(), 0.into(), 40.into(), 100.into()],
+        },
+        b"0 0.6275 0 rg 0 0 40 100 re f".to_vec(),
+    ));
+    let note = doc.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "Text", "F" => 28,
+        "Rect" => vec![200.into(), 300.into(), 240.into(), 400.into()],
+        "AP" => dictionary! { "N" => look },
+    });
+    let page = doc.get_dictionary_mut(page).unwrap();
+    page.set("Annots", vec![note.into()]);
+    page.set("Rotate", 90);
+    let mut source = Vec::new();
+    doc.save_to(&mut source).unwrap();
+    let (job, _) = lab.job("edit", &[("a.pdf", &source)]).await;
+    let small = json!([{"type": "rect", "x": 10, "y": 10, "width": 5, "height": 5,
+        "color": "#ff0000"}]);
+    let results = lab
+        .process(&job, edit(json!([{"page": 1, "objects": small}])))
+        .await;
+    // Sudut kiri atasnya (200, 400) tampil di (400, 200) setelah halaman diputar 90 derajat.
+    assert_near(
+        area_of(&render(&results[0].1, 1, SCALE), GREEN),
+        [400.0, 200.0, 440.0, 300.0],
+        0.5,
+        "catatan",
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_page_listed_twice_is_edited_once(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let mut doc = Document::load_mem(&numbered("H", 1)).unwrap();
+    let page = doc.page_iter().next().unwrap();
+    let tree = doc.catalog().unwrap().get(b"Pages").unwrap();
+    let tree = tree.as_reference().unwrap();
+    let tree = doc.get_dictionary_mut(tree).unwrap();
+    tree.set("Kids", vec![page.into(), page.into()]);
+    tree.set("Count", 2);
+    let mut source = Vec::new();
+    doc.save_to(&mut source).unwrap();
+    let (job, _) = lab.job("edit", &[("a.pdf", &source)]).await;
+    let mark = json!([{"type": "rect", "x": 100, "y": 100, "width": 50, "height": 50,
+        "color": "#ff0000"}]);
+    let results = lab
+        .process(
+            &job,
+            edit(json!([{"page": 1, "objects": mark}, {"page": 2}])),
+        )
+        .await;
+    assert!(area_of(&render(&results[0].1, 1, SCALE), RED).is_some());
+    assert!(area_of(&render(&results[0].1, 2, SCALE), RED).is_none());
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn invalid_edits_are_refused(pool: PgPool) {
     let lab = Lab::new(pool, &[]).await;

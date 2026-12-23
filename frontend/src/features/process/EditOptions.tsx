@@ -57,9 +57,18 @@ export function EditOptions({ pdf, jobId, ...rest }: OptionsProps) {
 
 type WorkspaceProps = OptionsProps & { pdf: PdfDocument; jobId: string; sizes: Size[] };
 
-function Workspace({ pdf, name, jobId, sizes, limits, disabled, onRun }: WorkspaceProps) {
+function Workspace({
+  pdf,
+  name,
+  jobId,
+  sizes,
+  limits,
+  disabled,
+  completed,
+  onRun,
+}: WorkspaceProps) {
   const t = useText();
-  const editor = useEditor(sizes, jobId);
+  const editor = useEditor(sizes, jobId, completed);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Message | null>(null);
@@ -68,7 +77,7 @@ function Workspace({ pdf, name, jobId, sizes, limits, disabled, onRun }: Workspa
     setSaving(true);
     setError(null);
     try {
-      onRun({ tool: 'edit', pages: await editor.save() });
+      onRun(await editor.save());
       setOpen(false);
     } catch (failure) {
       setError(() => errorMessage(failure));
@@ -81,7 +90,7 @@ function Workspace({ pdf, name, jobId, sizes, limits, disabled, onRun }: Workspa
     <>
       <h2 className="font-bold">{t.editor.intro}</h2>
       <Notes title={t.office.notesTitle} items={t.editor.notes} />
-      {editor.unsaved && (
+      {editor.unsaved && !disabled && (
         <p role="status" className="mt-4 font-semibold">
           {t.editor.unsaved}
         </p>

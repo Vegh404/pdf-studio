@@ -5,9 +5,11 @@ import type { PdfDocument, PdfSource } from './pdf';
 export interface PdfState {
   document: PdfDocument | null;
   error: Message | null;
+  /** Bisa dibaca, tetapi dibatasi pemiliknya. */
+  restricted: boolean;
 }
 
-const LOADING: PdfState = { document: null, error: null };
+const LOADING: PdfState = { document: null, error: null, restricted: false };
 
 /** Membuka PDF di browser. PDF.js baru diunduh saat pertama kali dibutuhkan. */
 export function usePdf(source: PdfSource | null): PdfState {
@@ -24,16 +26,18 @@ export function usePdf(source: PdfSource | null): PdfState {
         close = () => void task.destroy();
         if (!active) return close();
         const document = await task.promise;
-        if (active) setResult({ source, state: { document, error: null } });
+        // Izin hanya ada pada dokumen terenkripsi.
+        const restricted = (await document.getPermissions()) !== null;
+        if (active) setResult({ source, state: { document, error: null, restricted } });
       } catch (error) {
         if (active) {
-          setResult({ source, state: { document: null, error: pdf.describePdfError(error) } });
+          setResult({ source, state: { ...LOADING, error: pdf.describePdfError(error) } });
         }
       }
     })().catch(() => {
       if (active) {
         const error: Message = (t) => t.viewer.offline;
-        setResult({ source, state: { document: null, error } });
+        setResult({ source, state: { ...LOADING, error } });
       }
     });
     return () => {

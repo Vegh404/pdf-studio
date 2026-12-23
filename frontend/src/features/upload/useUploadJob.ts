@@ -71,6 +71,8 @@ export function useUploadJob(tool: Tool, limits: Limits) {
   const [notice, setNotice] = useState<Message | null>(null);
   const [restoring, setRestoring] = useState(() => recall(storageKey) !== null);
 
+  const [clearing, setClearing] = useState(false);
+
   const jobRef = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const uploads = useRef(new Map<string, AbortController>());
@@ -228,7 +230,10 @@ export function useUploadJob(tool: Tool, limits: Limits) {
   const reset = async () => {
     const id = jobRef.current;
     stopUploads();
+    // Unggahannya sudah dihentikan, jadi tidak boleh tertinggal seolah masih berjalan.
+    setItems((current) => current.filter(({ state }) => state === 'done' || state === 'failed'));
     if (id) {
+      setClearing(true);
       try {
         await cancelJob(id);
       } catch (error) {
@@ -236,6 +241,8 @@ export function useUploadJob(tool: Tool, limits: Limits) {
           setNotice(() => errorMessage(error));
           return;
         }
+      } finally {
+        setClearing(false);
       }
     }
     adopt(null);
@@ -244,5 +251,18 @@ export function useUploadJob(tool: Tool, limits: Limits) {
     setNotice(null);
   };
 
-  return { items, jobId, deadline, expired, notice, restoring, add, remove, move, reset, expire };
+  return {
+    items,
+    jobId,
+    deadline,
+    expired,
+    notice,
+    /** Job sedang dipulihkan atau dikosongkan; file baru akan ikut hilang. */
+    settling: restoring || clearing,
+    add,
+    remove,
+    move,
+    reset,
+    expire,
+  };
 }

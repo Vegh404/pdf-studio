@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, uploadFile, type PageEdit } from '../../lib/api';
+import { ApiError, uploadFile, type ProcessOptions } from '../../lib/api';
 import { useFonts } from './fonts';
 import type { Size } from './geometry';
 import { useHistory } from './history';
@@ -10,17 +10,22 @@ export interface Picture extends Size {
   url: string;
 }
 
-/** Isi editan hanya ada di memori halaman ini, sampai disimpan ke PDF. */
-export function useEditor(sizes: Size[], jobId: string) {
+/**
+ * Isi editan hanya ada di memori halaman ini, sampai disimpan ke PDF.
+ * `completed` adalah permintaan terakhir yang hasilnya sudah jadi di server.
+ */
+export function useEditor(sizes: Size[], jobId: string, completed: ProcessOptions | null) {
   const [initial] = useState(() => newDraft(sizes));
   const history = useHistory(initial);
   const draft = history.present;
-  const [saved, setSaved] = useState(initial);
+  const [sent, setSent] = useState<{ draft: typeof draft; options: ProcessOptions } | null>(null);
   const [pictures, setPictures] = useState<ReadonlyMap<string, Picture>>(new Map());
   const uploaded = useRef(new Map<string, string>());
   const { fonts, failed: fontsFailed, retry: retryFonts } = useFonts(usedFonts(draft));
   const unsupported = unsupportedCharacters(draft, fonts);
-  const unsaved = draft !== saved;
+  // Mengirim saja belum cukup: server masih bisa menolak atau gagal membuat PDF-nya.
+  const saved = sent !== null && sent.options === completed && sent.draft === draft;
+  const unsaved = draft !== initial && !saved;
 
   useEffect(() => {
     if (!unsaved) return;
@@ -52,7 +57,7 @@ export function useEditor(sizes: Size[], jobId: string) {
     return { id, width, height };
   }, []);
 
-  const save = async (): Promise<PageEdit[]> => {
+  const save = async (): Promise<ProcessOptions> => {
     for (const id of usedAssets(draft)) {
       const picture = pictures.get(id);
       if (!picture || uploaded.current.has(id)) continue;
@@ -60,9 +65,12 @@ export function useEditor(sizes: Size[], jobId: string) {
       const { file } = await uploadFile(jobId, picture.file, () => undefined, signal, 'images');
       uploaded.current.set(id, file.id);
     }
-    const pages = toPages(draft, fonts, uploaded.current);
-    setSaved(draft);
-    return pages;
+    const options: ProcessOptions = {
+      tool: 'edit',
+      pages: toPages(draft, fonts, uploaded.current),
+    };
+    setSent({ draft, options });
+    return options;
   };
 
   const fontsReady = usedFonts(draft).every((id) => fonts[id]);

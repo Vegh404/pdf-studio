@@ -542,6 +542,22 @@ async fn pdf_becomes_an_editable_word_document(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn labels_and_posters_become_valid_word_pages(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    for (size, paper) in [
+        ((240, 58), r#"w:w="4800" w:h="1160""#),
+        ((2384, 3370), r#"w:w="31680" w:h="31680""#),
+    ] {
+        let source = pdf(&[("Label alamat", size)], None);
+        let (job, _) = lab.job("pdf-to-docx", &[("a.pdf", &source)]).await;
+        let results = lab.process(&job, json!({"tool": "pdf-to-docx"})).await;
+        let document = part(&results[0].1, "word/document.xml");
+        assert!(document.contains(paper), "{document}");
+        assert!(plain(&document).contains("Label alamat"));
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn pdf_tables_become_spreadsheet_cells(pool: PgPool) {
     let lab = Lab::new(pool, &[]).await;
     let (job, _) = lab.job("pdf-to-xlsx", &[("laporan.pdf", REPORT)]).await;
