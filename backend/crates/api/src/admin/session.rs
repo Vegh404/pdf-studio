@@ -15,6 +15,7 @@ use super::access::{AdminAccess, session_cookie};
 use crate::{
     AppState,
     errors::{ApiError, ErrorResponse},
+    limits::{Action, Client},
 };
 
 #[derive(Deserialize, ToSchema)]
@@ -45,11 +46,20 @@ pub struct Me {
 ))]
 pub async fn login(
     State(state): State<AppState>,
+    client: Client,
     body: Result<Json<Login>, JsonRejection>,
 ) -> Result<Response, ApiError> {
+    state.limiter.take(Action::Login, client)?;
     let Json(body) = body.map_err(|_| AppError::InvalidRequest)?;
     let password = Secret::new(body.password);
-    let token = admin::login(&state.pool, &state.logins, &body.username, password).await?;
+    let token = admin::login(
+        &state.pool,
+        &state.logins,
+        client.0,
+        &body.username,
+        password,
+    )
+    .await?;
     let cookie = session_cookie(&state, Some(token.expose()))?;
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
 }
@@ -87,10 +97,11 @@ pub async fn me(AdminAccess(session): AdminAccess) -> Json<Me> {
 pub async fn change_password(
     State(state): State<AppState>,
     AdminAccess(session): AdminAccess,
+    client: Client,
     body: Result<Json<ChangePassword>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
     let Json(body) = body.map_err(|_| AppError::InvalidRequest)?;
     let (current, new) = (Secret::new(body.current), Secret::new(body.new));
-    admin::change_password(&state.pool, &state.logins, &session, current, new).await?;
+    admin::change_password(&state.pool, &state.logins, client.0, &session, current, new).await?;
     Ok(StatusCode::NO_CONTENT)
 }

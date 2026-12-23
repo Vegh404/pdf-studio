@@ -4,7 +4,9 @@ use std::{fmt::Display, net::IpAddr, path::PathBuf, str::FromStr, time::Duration
 
 use thiserror::Error;
 
-use crate::{auth::Secret, cleanup::Retention};
+use crate::{auth::Secret, cleanup::Retention, network::AddressRange};
+
+const MB: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppEnv {
@@ -33,6 +35,16 @@ pub struct Config {
     pub max_job_bytes: u64,
     pub upload_timeout: Duration,
     pub max_concurrent_uploads: usize,
+    /// Unggahan dan proses ditolak jika sisa disk lebih kecil dari ini.
+    pub min_free_disk_bytes: u64,
+    /// Batas request satu pengunjung.
+    pub requests_per_minute: u32,
+    /// Total unggahan satu pengunjung per 30 menit.
+    pub upload_quota_bytes: u64,
+    pub max_active_jobs_per_client: u32,
+    pub max_queued_jobs: u32,
+    /// Proxy yang `X-Forwarded-For`-nya dipercaya.
+    pub trusted_proxies: Vec<AddressRange>,
     pub cleanup_interval: Duration,
     pub qpdf_path: PathBuf,
     /// Program utama LibreOffice.
@@ -48,6 +60,8 @@ pub struct Config {
     pub ocr_parallel_pages: usize,
     pub worker_concurrency: usize,
     pub process_timeout: Duration,
+    /// Batas memori satu proses engine.
+    pub engine_memory_bytes: u64,
     pub max_pages_per_job: u32,
     pub retention: Retention,
     /// Menentukan pergantian hari di statistik.
@@ -187,11 +201,31 @@ impl Config {
             }
         }
 
+        let mut trusted_proxies = Vec::new();
+        let proxies = r.raw("TRUSTED_PROXIES");
+        for proxy in proxies.as_deref().unwrap_or("127.0.0.1,::1").split(',') {
+            match proxy.trim().parse() {
+                Ok(range) => trusted_proxies.push(range),
+                Err(()) => {
+                    r.problems.push(
+                        "TRUSTED_PROXIES harus berisi alamat IP atau rentang seperti 172.16.0.0/12"
+                            .into(),
+                    );
+                    break;
+                }
+            }
+        }
+
         let max_upload_mb: u64 = r.in_range("MAX_UPLOAD_MB", 50, 1, 1024);
         let max_job_mb: u64 = r.in_range("MAX_JOB_MB", 200, 1, 10_240);
         if max_job_mb < max_upload_mb {
             r.problems
                 .push("MAX_JOB_MB tidak boleh lebih kecil dari MAX_UPLOAD_MB".into());
+        }
+        let upload_quota_mb: u64 = r.in_range("UPLOAD_QUOTA_MB", 1000, 1, 1_048_576);
+        if upload_quota_mb < max_job_mb {
+            r.problems
+                .push("UPLOAD_QUOTA_MB tidak boleh lebih kecil dari MAX_JOB_MB".into());
         }
         let config = Self {
             env,
@@ -207,11 +241,17 @@ impl Config {
             )),
             run_migrations: r.parse("RUN_MIGRATIONS", false),
             storage_root,
-            max_upload_bytes: max_upload_mb * 1024 * 1024,
+            max_upload_bytes: max_upload_mb * MB,
             max_files_per_job: r.in_range("MAX_FILES_PER_JOB", 20, 1, 100),
-            max_job_bytes: max_job_mb * 1024 * 1024,
+            max_job_bytes: max_job_mb * MB,
             upload_timeout: Duration::from_secs(r.in_range("UPLOAD_TIMEOUT_SECS", 300, 1, 1500)),
             max_concurrent_uploads: r.in_range("MAX_CONCURRENT_UPLOADS", 8, 1, 256),
+            min_free_disk_bytes: r.in_range("MIN_FREE_DISK_MB", 2048, 0, 1_048_576) * MB,
+            requests_per_minute: r.in_range("REQUESTS_PER_MINUTE", 300, 10, 100_000),
+            upload_quota_bytes: upload_quota_mb * MB,
+            max_active_jobs_per_client: r.in_range("MAX_ACTIVE_JOBS_PER_CLIENT", 3, 1, 1000),
+            max_queued_jobs: r.in_range("MAX_QUEUED_JOBS", 200, 1, 100_000),
+            trusted_proxies,
             cleanup_interval: Duration::from_secs(r.in_range("CLEANUP_INTERVAL_SECS", 60, 1, 300)),
             qpdf_path: PathBuf::from(r.raw("QPDF_PATH").unwrap_or_else(|| "qpdf".into())),
             soffice_path: PathBuf::from(
@@ -235,6 +275,7 @@ impl Config {
             ocr_parallel_pages: r.in_range("OCR_PARALLEL_PAGES", 2, 1, 16),
             worker_concurrency: r.in_range("WORKER_CONCURRENCY", 2, 1, 32),
             process_timeout: Duration::from_secs(r.in_range("PROCESS_TIMEOUT_SECS", 120, 5, 900)),
+            engine_memory_bytes: r.in_range("ENGINE_MEMORY_MB", 1024, 64, 65_536) * MB,
             max_pages_per_job: r.in_range("MAX_PAGES_PER_JOB", 2000, 1, 20_000),
             retention: match retention {
                 Some(value) => value,
@@ -324,6 +365,15 @@ mod tests {
             ])
             .is_ok()
         );
+    }
+
+    #[test]
+    fn limits_and_proxies_are_validated() {
+        let config = load(&[("TRUSTED_PROXIES", "10.0.0.0/8, ::1")]).unwrap();
+        assert_eq!(config.trusted_proxies.len(), 2);
+        assert!(load(&[("TRUSTED_PROXIES", "nginx")]).is_err());
+        assert!(load(&[("UPLOAD_QUOTA_MB", "199")]).is_err());
+        assert!(load(&[("ENGINE_MEMORY_MB", "8")]).is_err());
     }
 
     #[test]

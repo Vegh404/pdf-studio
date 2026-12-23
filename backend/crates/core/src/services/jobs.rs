@@ -215,6 +215,7 @@ pub async fn start(
     language: Language,
 ) -> Result<Job, AppError> {
     options.validate(config.max_pages_per_job)?;
+    storage.ensure_space(config.min_free_disk_bytes).await?;
     let mut tx = pool.begin().await?;
     let job = repo::lock(&mut tx, job_id).await?;
     ensure_active(&job)?;
@@ -239,6 +240,9 @@ pub async fn start(
             ));
         }
         repo::reorder_inputs(&mut tx, job_id, file_ids).await?;
+    }
+    if tasks::queued(&mut tx).await? >= i64::from(config.max_queued_jobs) {
+        return Err(AppError::Busy);
     }
     let replaced = repo::delete_results(&mut tx, job_id).await?;
     let edits = match options {

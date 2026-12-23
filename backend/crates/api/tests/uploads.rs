@@ -12,6 +12,8 @@ use axum::{
 };
 use common::{Client, PDF, PDF_MIME, TestApp, age_job};
 use futures_util::{StreamExt, stream};
+use pdf_studio_api::{AppState, build_router};
+use serde_json::json;
 use sqlx::PgPool;
 
 fn ooxml(part: &str) -> Vec<u8> {
@@ -413,4 +415,89 @@ async fn cancelled_job_is_closed_immediately(pool: PgPool) {
         .assert_error(StatusCode::GONE, "JOB_CANCELLED");
     let reply = app.upload(&client, "b.pdf", PDF_MIME, PDF).await;
     reply.assert_error(StatusCode::GONE, "JOB_CANCELLED");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn one_visitor_cannot_use_up_the_server(pool: PgPool) {
+    let app = TestApp::new(
+        pool,
+        &[
+            ("REQUESTS_PER_MINUTE", "30"),
+            ("MAX_JOB_MB", "1"),
+            ("MAX_UPLOAD_MB", "1"),
+            ("UPLOAD_QUOTA_MB", "1"),
+        ],
+    )
+    .await;
+    // Tanpa proxy tepercaya, header ini tidak boleh memberi jatah baru.
+    let forged = |n: u8| {
+        Request::get("/api/tools")
+            .header("x-forwarded-for", format!("198.51.100.{n}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    let mut big = PDF.to_vec();
+    big.resize(1024 * 1024, b' ');
+    // Kuota terisi terus, jadi unggahan kedua masih boleh mengambil saldo yang tersisa.
+    let mut statuses = Vec::new();
+    for _ in 0..3 {
+        let client = app.create_job("merge").await;
+        let reply = app.upload(&client, "a.pdf", PDF_MIME, &big).await;
+        statuses.push(reply.status.as_u16());
+    }
+    assert_eq!(statuses, [201, 201, 429]);
+
+    let mut refused = None;
+    for n in 0..30 {
+        let reply = app.send(forged(n)).await;
+        if reply.status != StatusCode::OK {
+            refused = Some((n, reply));
+            break;
+        }
+    }
+    let (after, reply) = refused.expect("batas request tidak bekerja");
+    assert!(after >= 23, "{after}");
+    reply.assert_error(StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED");
+    let wait: u64 = reply.headers[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=2).contains(&wait), "{wait}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_nearly_full_disk_refuses_new_work(pool: PgPool) {
+    let app = TestApp::new(pool, &[]).await;
+    let client = app.create_job("compress").await;
+    let reply = app.upload(&client, "a.pdf", PDF_MIME, PDF).await;
+    let file = reply.json()["file"]["id"].clone();
+    // Sisa disk tidak mungkin mencapai batas ini.
+    let mut config = (*app.state.config).clone();
+    config.min_free_disk_bytes = u64::MAX;
+    let full = AppState::new(app.state.pool.clone(), config);
+    let full = TestApp {
+        router: build_router(full.clone()).unwrap(),
+        state: full,
+        root: std::path::PathBuf::from("tidak-ada"),
+    };
+    let request = Request::post("/api/jobs")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"tool":"merge"}"#))
+        .unwrap();
+    for reply in [
+        full.send(request).await,
+        full.upload(&client, "a.pdf", PDF_MIME, PDF).await,
+        full.process(&client, &json!({"tool": "compress", "preset": "light"}))
+            .await,
+    ] {
+        reply.assert_error(StatusCode::SERVICE_UNAVAILABLE, "STORAGE_FULL");
+    }
+    assert_eq!(app.workspaces(), 1);
+    // File yang sudah ada tetap bisa diambil.
+    let path = format!("/download/{}", file.as_str().unwrap());
+    assert_eq!(
+        full.call(&client, Method::GET, &path).await.status,
+        StatusCode::OK
+    );
 }

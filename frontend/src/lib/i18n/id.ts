@@ -619,6 +619,13 @@ export const id = {
         'Dokumen ini terlalu lama diproses. Coba dengan file yang lebih kecil.',
       PROCESSING_FAILED: () => 'Dokumen ini tidak berhasil diproses.',
       UPLOAD_TIMEOUT: () => 'Unggahan terlalu lama. Periksa koneksi lalu coba lagi.',
+      RATE_LIMITED: () =>
+        'Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar lalu coba lagi.',
+      TOO_MANY_ACTIVE: (p: ErrorParams) =>
+        `Masih ada ${p.limit} dokumen yang sedang diproses. Tunggu salah satunya selesai.`,
+      STORAGE_FULL: () => 'Penyimpanan server sedang penuh. Coba lagi beberapa menit lagi.',
+      TOO_COMPLEX: () =>
+        'Dokumen ini butuh memori lebih besar dari yang diizinkan. Coba bagi menjadi beberapa bagian.',
       SERVER_BUSY: () => 'Server sedang sibuk. Coba lagi sebentar lagi.',
       SERVICE_UNAVAILABLE: () => 'Layanan sedang tidak tersedia. Coba lagi sebentar lagi.',
       INTERNAL_ERROR: () => 'Terjadi kesalahan pada server. Coba lagi sebentar lagi.',

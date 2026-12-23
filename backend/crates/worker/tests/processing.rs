@@ -11,7 +11,7 @@ use std::{
 
 use common::*;
 use image::RgbImage;
-use lopdf::{Document, Object, Stream};
+use lopdf::{Document, Object, Stream, dictionary};
 use pdf_studio_core::{
     errors::ErrorParams,
     language::Language,
@@ -879,4 +879,43 @@ async fn failures_keep_the_numbers_in_their_message(pool: PgPool) {
             limit: None
         }
     );
+}
+
+/// Beberapa megabyte yang mengembang menjadi belasan gigabyte jika tidak dihentikan.
+fn swelling_pdf() -> Vec<u8> {
+    let mut doc = Document::load_mem(&numbered("A", 1)).unwrap();
+    let page = doc.page_iter().next().unwrap();
+    let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    let line = b"BT /F1 9 Tf 9 9 Td (bom) Tj ET\n".repeat(32 * 1024);
+    for _ in 0..600 {
+        std::io::Write::write_all(&mut packer, &line).unwrap();
+    }
+    let content = Stream::new(
+        dictionary! { "Filter" => "FlateDecode" },
+        packer.finish().unwrap(),
+    );
+    doc.change_page_content(page, Vec::new()).unwrap();
+    let id = doc.add_object(content);
+    doc.get_dictionary_mut(page).unwrap().set("Contents", id);
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    bytes
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn swelling_documents_are_stopped(pool: PgPool) {
+    let lab = Lab::new(pool, &[("ENGINE_MEMORY_MB", "512")]).await;
+    let bytes = swelling_pdf();
+    assert!(bytes.len() < 4 * 1024 * 1024);
+    let (job, _) = lab.job("pdf-to-docx", &[("bom.pdf", &bytes)]).await;
+    let started = std::time::Instant::now();
+    let failure = lab.failure(&job, json!({"tool": "pdf-to-docx"})).await;
+    assert_eq!(failure.0, "TOO_COMPLEX");
+    assert!(started.elapsed() < Duration::from_secs(60));
+    // Worker tetap sehat untuk dokumen berikutnya.
+    let (job, _) = lab.job("compress", &[("a.pdf", &numbered("A", 3))]).await;
+    lab.start(&job, json!({"tool": "compress", "preset": "light"}))
+        .await
+        .unwrap();
+    assert!(lab.processor.run_next().await.unwrap().is_some());
 }

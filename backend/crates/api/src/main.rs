@@ -69,7 +69,8 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let router = build_router(state)?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!(%address, "API listening");
-    axum::serve(listener, router)
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
         .with_graceful_shutdown(workers::shutdown_signal())
         .await?;
     pool.close().await;

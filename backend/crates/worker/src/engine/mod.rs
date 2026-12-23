@@ -1,7 +1,8 @@
-//! Menjalankan engine sebagai proses anak yang dibatasi waktu, ruang disk, dan bisa dihentikan.
+//! Menjalankan engine sebagai proses anak yang dibatasi waktu, memori, ruang disk, dan bisa dihentikan.
 
 mod convert;
 mod edit;
+mod guard;
 pub mod images;
 mod office;
 pub mod qpdf;
@@ -101,6 +102,7 @@ impl Engine {
             scratch,
             deadline: Instant::now() + limits.timeout,
             max_bytes: limits.max_scratch_bytes,
+            max_memory: limits.max_memory_bytes,
             cancel,
         }
     }
@@ -112,6 +114,7 @@ pub struct Run<'a> {
     pub scratch: &'a Scratch,
     deadline: Instant,
     pub max_bytes: u64,
+    max_memory: u64,
     pub cancel: CancellationToken,
 }
 
@@ -186,6 +189,10 @@ impl Run<'_> {
             command.env("SystemRoot", root);
         }
         let mut child = command.spawn().map_err(failed)?;
+        let pid = child.id();
+        if let Some(pid) = pid {
+            guard::restrict(pid, self.max_memory, self.max_bytes);
+        }
         let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         let result = {
             let finished = async {
@@ -199,6 +206,7 @@ impl Run<'_> {
             tokio::select! {
                 result = finished => result,
                 error = self.interrupted() => Err(error),
+                () = guard::memory_exceeded(pid, self.max_memory) => Err(AppError::TooComplex),
             }
         };
         if result.is_err() {

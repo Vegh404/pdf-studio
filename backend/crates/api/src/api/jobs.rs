@@ -34,6 +34,7 @@ use super::access::{COOKIE_NAME, JobAccess};
 use crate::{
     AppState,
     errors::{ApiError, ErrorResponse},
+    limits::{Action, Client},
 };
 
 /// Sedikit di atas masa simpan maksimal; akses tetap ditentukan database.
@@ -130,9 +131,15 @@ pub struct UploadForm {
 ))]
 pub async fn create(
     State(state): State<AppState>,
+    client: Client,
     body: Result<Json<CreateJob>, JsonRejection>,
 ) -> Result<Response, ApiError> {
+    state.limiter.take(Action::CreateJob, client)?;
     let Json(body) = body.map_err(|_| AppError::InvalidRequest)?;
+    state
+        .storage
+        .ensure_space(state.config.min_free_disk_bytes)
+        .await?;
     let (job, token) = services::jobs::create(&state.pool, &state.storage, &body.tool).await?;
     let cookie = job_cookie(&state, job.id, token.expose(), COOKIE_MAX_AGE_SECS)?;
     Ok((
@@ -225,9 +232,10 @@ pub async fn list_files(
 pub async fn upload(
     State(state): State<AppState>,
     access: JobAccess,
+    client: Client,
     form: Result<Multipart, MultipartRejection>,
 ) -> Result<(StatusCode, Json<Uploaded>), ApiError> {
-    store(state, access, Purpose::Input, form).await
+    store(state, access, client, Purpose::Input, form).await
 }
 
 /// Mengunggah gambar JPG atau PNG untuk disisipkan lewat editor. ID-nya dipakai di opsi `edit`.
@@ -248,14 +256,16 @@ pub async fn upload(
 pub async fn upload_image(
     State(state): State<AppState>,
     access: JobAccess,
+    client: Client,
     form: Result<Multipart, MultipartRejection>,
 ) -> Result<(StatusCode, Json<Uploaded>), ApiError> {
-    store(state, access, Purpose::EditorImage, form).await
+    store(state, access, client, Purpose::EditorImage, form).await
 }
 
 async fn store(
     state: AppState,
     access: JobAccess,
+    client: Client,
     purpose: Purpose,
     form: Result<Multipart, MultipartRejection>,
 ) -> Result<(StatusCode, Json<Uploaded>), ApiError> {
@@ -263,10 +273,17 @@ async fn store(
     if !access.job.accepts_changes() {
         return Err(AppError::JobLocked.into());
     }
+    state.limiter.take(Action::Upload, client)?;
+    state.limiter.check_upload_quota(client)?;
     let _slot = state
         .upload_slots
         .try_acquire()
         .map_err(|_| AppError::Busy)?;
+    let _own_slot = state.limiter.upload_slot(client)?;
+    state
+        .storage
+        .ensure_space(state.config.min_free_disk_bytes)
+        .await?;
 
     let settings = services::admin::settings(&state.pool, &state.config).await?;
     let time_limit = Instant::now() + state.config.upload_timeout;
@@ -282,6 +299,7 @@ async fn store(
             AppError::UploadTimeout
         }
     })??;
+    state.limiter.charge_upload(client, received.file.size());
     let (job, file) = services::jobs::add_file(
         &state.pool,
         &state.storage,
@@ -389,12 +407,18 @@ pub async fn remove_file(
 pub async fn process(
     State(state): State<AppState>,
     access: JobAccess,
+    client: Client,
     headers: HeaderMap,
     body: Result<Json<ProcessOptions>, JsonRejection>,
 ) -> Result<(StatusCode, Json<JobView>), ApiError> {
+    state.limiter.take(Action::Process, client)?;
     let Json(options) = body.map_err(|_| AppError::InvalidRequest)?;
     let accepted = headers.get(header::ACCEPT_LANGUAGE);
     let language = Language::from_header(accepted.and_then(|value| value.to_str().ok()));
+    let reservation = state
+        .limiter
+        .reserve_job(&state.pool, client, access.job.id)
+        .await?;
     let job = services::jobs::start(
         &state.pool,
         &state.storage,
@@ -404,6 +428,7 @@ pub async fn process(
         language,
     )
     .await?;
+    reservation.started();
     Ok((StatusCode::ACCEPTED, Json(job.into())))
 }
 

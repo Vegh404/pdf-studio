@@ -616,6 +616,12 @@ export const en: Dictionary = {
       PROCESSING_TIMEOUT: () => 'This document took too long to process. Try a smaller file.',
       PROCESSING_FAILED: () => 'This document could not be processed.',
       UPLOAD_TIMEOUT: () => 'The upload took too long. Check your connection and try again.',
+      RATE_LIMITED: () => 'Too many requests in a short time. Wait a moment and try again.',
+      TOO_MANY_ACTIVE: (p) =>
+        `You already have ${count(p.limit, 'document')} being processed. Wait for one to finish.`,
+      STORAGE_FULL: () => 'The server is out of storage space. Try again in a few minutes.',
+      TOO_COMPLEX: () =>
+        'This document needs more memory than the server allows. Try splitting it into smaller parts.',
       SERVER_BUSY: () => 'The server is busy. Try again in a moment.',
       SERVICE_UNAVAILABLE: () => 'The service is not available. Try again in a moment.',
       INTERNAL_ERROR: () => 'The server ran into a problem. Try again in a moment.',

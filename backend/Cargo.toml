@@ -5,7 +5,7 @@ members = ["crates/core", "crates/api", "crates/cleanup", "crates/worker"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 publish = false
 
 [workspace.dependencies]
@@ -14,6 +14,8 @@ argon2 = "0.6"
 axum = { version = "0.8.9", features = ["multipart"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 dotenvy = "0.15"
+flate2 = "1"
+fs4 = "1.1"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hex = "0.4"
@@ -25,9 +27,11 @@ pdfium-render = { version = "=0.9.7", default-features = false, features = ["ima
 quick-xml = "=0.42.0"
 rust_xlsxwriter = "=0.105.0"
 subsetter = "=0.2.6"
+rustix = { version = "1.1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate", "json", "uuid", "chrono"] }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "fs", "io-util", "sync"] }

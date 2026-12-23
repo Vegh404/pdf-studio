@@ -51,6 +51,28 @@ pub async fn enqueue(
     Ok(id)
 }
 
+/// Panjang antrean saat ini.
+pub async fn queued(tx: &mut PgConnection) -> Result<i64, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT count(*) FROM processing_jobs WHERE status = 'queued'")
+            .fetch_one(tx)
+            .await?,
+    )
+}
+
+/// Bagian dari `ids` yang masih menunggu atau sedang diproses.
+pub async fn active_jobs(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM processing_jobs WHERE id = ANY($1) AND status IN ('queued', 'processing')",
+    )
+    .bind(ids)
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Mengambil satu task milik job yang masih aktif. Task yang workernya mati diambil ulang.
 pub async fn claim(
     pool: &PgPool,

@@ -2,6 +2,7 @@
 
 use std::{
     collections::HashMap,
+    net::IpAddr,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -21,12 +22,15 @@ use crate::{
 };
 
 pub const SESSION_HOURS: i32 = 8;
+/// Per alamat, supaya orang lain tidak bisa mengunci akun admin hanya dengan tahu namanya.
 const MAX_ATTEMPTS: u32 = 10;
+/// Batas gabungan semua alamat, untuk tebakan yang disebar ke banyak komputer.
+const MAX_ATTEMPTS_PER_NAME: u32 = 200;
 const ATTEMPT_WINDOW: Duration = Duration::from_secs(300);
 /// Setiap hitungan Argon2 memakai sekitar 19 MB memori.
 const PARALLEL_CHECKS: usize = 2;
 
-/// Membatasi percobaan password per nama akun, sama untuk akun yang ada maupun tidak.
+/// Membatasi percobaan password per alamat dan nama akun, sama untuk akun yang ada maupun tidak.
 /// Kuncinya potongan hash, jadi ukurannya terbatas walaupun nama yang dicoba tidak terbatas.
 pub struct LoginGuard {
     attempts: Mutex<HashMap<[u8; 2], (Instant, u32)>>,
@@ -43,42 +47,50 @@ impl Default for LoginGuard {
 }
 
 impl LoginGuard {
-    fn key(username: &str) -> [u8; 2] {
-        let digest = Sha256::digest(username.to_lowercase().as_bytes());
+    fn key(client: Option<IpAddr>, username: &str) -> [u8; 2] {
+        let digest = Sha256::digest(format!("{client:?} {}", username.to_lowercase()));
         [digest[0], digest[1]]
     }
 
     /// Dihitung sebelum password diperiksa, supaya percobaan bersamaan tidak lolos.
-    fn begin(&self, username: &str, now: Instant) -> Result<(), AppError> {
+    fn begin(&self, client: IpAddr, username: &str, now: Instant) -> Result<(), AppError> {
         let mut attempts = self
             .attempts
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let entry = attempts.entry(Self::key(username)).or_insert((now, 0));
-        if now.duration_since(entry.0) >= ATTEMPT_WINDOW {
-            *entry = (now, 0);
+        for (scope, max) in [(Some(client), MAX_ATTEMPTS), (None, MAX_ATTEMPTS_PER_NAME)] {
+            let entry = attempts
+                .entry(Self::key(scope, username))
+                .or_insert((now, 0));
+            if now.duration_since(entry.0) >= ATTEMPT_WINDOW {
+                *entry = (now, 0);
+            }
+            if entry.1 >= max {
+                return Err(AppError::TooManyAttempts);
+            }
+            entry.1 += 1;
         }
-        if entry.1 >= MAX_ATTEMPTS {
-            return Err(AppError::TooManyAttempts);
-        }
-        entry.1 += 1;
         Ok(())
     }
 
-    fn succeeded(&self, username: &str) {
-        self.attempts
+    fn succeeded(&self, client: IpAddr, username: &str) {
+        let mut attempts = self
+            .attempts
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .remove(&Self::key(username));
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        for scope in [Some(client), None] {
+            attempts.remove(&Self::key(scope, username));
+        }
     }
 
     async fn check(
         &self,
+        client: IpAddr,
         username: &str,
         password: Secret,
         stored: Option<String>,
     ) -> Result<bool, AppError> {
-        self.begin(username, Instant::now())?;
+        self.begin(client, username, Instant::now())?;
         let _slot = self
             .checks
             .acquire()
@@ -86,7 +98,7 @@ impl LoginGuard {
             .map_err(|_| AppError::Internal("login guard closed".into()))?;
         let matches = password::verify(password, stored).await?;
         if matches {
-            self.succeeded(username);
+            self.succeeded(client, username);
         }
         Ok(matches)
     }
@@ -96,6 +108,7 @@ impl LoginGuard {
 pub async fn login(
     pool: &PgPool,
     guard: &LoginGuard,
+    client: IpAddr,
     username: &str,
     password: Secret,
 ) -> Result<JobToken, AppError> {
@@ -103,7 +116,7 @@ pub async fn login(
     let stored = account
         .as_ref()
         .map(|account| account.password_hash.clone());
-    let matches = guard.check(username, password, stored).await?;
+    let matches = guard.check(client, username, password, stored).await?;
     let Some(account) = account else {
         return Err(AppError::InvalidLogin);
     };
@@ -138,6 +151,7 @@ pub async fn logout(pool: &PgPool, session: &Session) -> Result<(), AppError> {
 pub async fn change_password(
     pool: &PgPool,
     guard: &LoginGuard,
+    client: IpAddr,
     session: &Session,
     current: Secret,
     new: Secret,
@@ -146,7 +160,10 @@ pub async fn change_password(
     let stored = repo::find_account(pool, &session.username)
         .await?
         .map(|account| account.password_hash);
-    if !guard.check(&session.username, current, stored).await? {
+    if !guard
+        .check(client, &session.username, current, stored)
+        .await?
+    {
         return Err(AppError::WrongPassword);
     }
     let hash = password::hash(new).await?;
@@ -281,21 +298,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn attempts_are_limited_per_name_and_reset_with_time() {
+    fn attempts_are_limited_per_address_and_name() {
         let guard = LoginGuard::default();
         let start = Instant::now();
+        let [first, second] = [1, 2].map(|last| IpAddr::from([203, 0, 113, last]));
         for _ in 0..MAX_ATTEMPTS {
-            assert!(guard.begin("Budi", start).is_ok());
+            assert!(guard.begin(first, "Budi", start).is_ok());
         }
         assert!(matches!(
-            guard.begin("budi", start),
+            guard.begin(first, "budi", start),
             Err(AppError::TooManyAttempts)
         ));
-        assert!(guard.begin("siti", start).is_ok());
-        assert!(guard.begin("budi", start + ATTEMPT_WINDOW).is_ok());
-        guard.succeeded("budi");
+        assert!(guard.begin(first, "siti", start).is_ok());
+        // Pemilik akun tetap bisa masuk dari alamatnya sendiri.
+        assert!(guard.begin(second, "budi", start).is_ok());
+        assert!(guard.begin(first, "budi", start + ATTEMPT_WINDOW).is_ok());
+        guard.succeeded(first, "budi");
         for _ in 0..MAX_ATTEMPTS {
-            assert!(guard.begin("budi", start).is_ok());
+            assert!(guard.begin(first, "budi", start).is_ok());
         }
+    }
+
+    #[test]
+    fn spread_out_guessing_is_limited_too() {
+        let guard = LoginGuard::default();
+        let now = Instant::now();
+        let accepted = (0..=250_u8)
+            .filter(|last| {
+                let client = IpAddr::from([203, 0, 113, *last]);
+                guard.begin(client, "budi", now).is_ok()
+            })
+            .count();
+        assert_eq!(accepted, MAX_ATTEMPTS_PER_NAME as usize);
     }
 }

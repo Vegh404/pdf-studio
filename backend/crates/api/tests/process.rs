@@ -176,3 +176,47 @@ async fn language_and_error_numbers_reach_the_other_side(pool: PgPool) {
         .unwrap();
     assert_eq!(language, "en");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_queue_is_shared_fairly(pool: PgPool) {
+    let app = TestApp::new(pool.clone(), &[("MAX_QUEUED_JOBS", "4")]).await;
+    let light = json!({"tool": "compress", "preset": "light"});
+    let mut clients = Vec::new();
+    for _ in 0..4 {
+        clients.push(job(&app, "compress", 1).await.0);
+    }
+    let sent = [0, 1, 2, 3].map(|index| app.process(&clients[index], &light));
+    let [a, b, c, d] = sent;
+    let (a, b, c, d) = tokio::join!(a, b, c, d);
+    let replies = [a, b, c, d];
+    let accepted = replies
+        .iter()
+        .filter(|reply| reply.status == StatusCode::ACCEPTED)
+        .count();
+    assert_eq!(accepted, 3);
+    let index = replies
+        .iter()
+        .position(|reply| reply.status != StatusCode::ACCEPTED)
+        .unwrap();
+    replies[index].assert_error(StatusCode::TOO_MANY_REQUESTS, "TOO_MANY_ACTIVE");
+    assert_eq!(replies[index].json()["error"]["params"]["limit"], 3);
+
+    // Giliran kembali begitu salah satu dokumen selesai.
+    sqlx::query(
+        "UPDATE processing_jobs SET status = 'completed' WHERE id =
+             (SELECT id FROM processing_jobs WHERE status = 'queued' LIMIT 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let reply = app.process(&clients[index], &light).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED);
+
+    // Pengunjung lain tetap dibatasi panjang antrean seluruh server.
+    let other = TestApp::new(pool, &[("MAX_QUEUED_JOBS", "3")]).await;
+    let (client, _) = job(&other, "compress", 1).await;
+    other
+        .process(&client, &light)
+        .await
+        .assert_error(StatusCode::SERVICE_UNAVAILABLE, "SERVER_BUSY");
+}

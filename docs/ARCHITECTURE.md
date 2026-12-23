@@ -63,7 +63,9 @@ Licenses were checked on crates.io and npm on 23 December 2026. Exact versions a
 | Crate | License | Purpose |
 |---|---|---|
 | axum, tokio, tower-http | MIT | HTTP and async runtime |
-| tower_governor (planned) | MIT/Apache-2.0 | Rate limiting |
+| fs4 | MIT/Apache-2.0 | Free disk space |
+| sysinfo | MIT | Memory use of engine processes |
+| rustix (Linux only) | Apache-2.0/MIT | Kernel limits for engine processes |
 | sqlx | MIT/Apache-2.0 | PostgreSQL and migrations |
 | utoipa | MIT/Apache-2.0 | OpenAPI |
 | uuid | Apache-2.0/MIT | Identifiers |
@@ -198,10 +200,10 @@ Processing again does not change `expires_at`.
 
 - **Job token:** 256 random bits, stored as SHA-256. Browsers use a cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, and a path limited to that job. API clients can use a Bearer header.
 - **Admin:** Argon2id, server-side sessions, limited login attempts, no default account. Accounts are created with a CLI command. See [ADMIN_AND_PWA.md](ADMIN_AND_PWA.md).
-- **Uploads:** size limit while streaming, limits on file count and job total, magic bytes, OOXML structure checks, zip bomb protection, page and pixel limits. Planned: refusing uploads when the disk is nearly full.
-- **Engine processes:** arguments as an array, empty environment, timeout, and disk limit. Planned: a separate non-root user with CPU, memory, and process limits.
+- **Uploads:** size limit while streaming, limits on file count and job total, magic bytes, OOXML structure checks, zip bomb protection, page and pixel limits. Uploads are refused when the disk is nearly full.
+- **Engine processes:** arguments as an array, empty environment, and limits on time, disk, and memory. Planned: a separate non-root user without network access.
 - **Worker container (planned):** read-only filesystem, no capabilities, and no internet access, so external links in documents cannot be fetched.
-- **Rate limits (planned):** per IP for creating jobs, uploading, processing, and login. The original IP is only accepted from a trusted Nginx.
+- **Rate limits:** per IP for all requests, creating jobs, uploading, processing, and login. The original IP is only accepted from proxies in `TRUSTED_PROXIES`. See [SECURITY.md](SECURITY.md).
 - **Logs:** no document contents, file names, tokens, or passwords.
 
 ## 10. VPS deployment
@@ -248,7 +250,7 @@ Expiry tests use data with times moved into the past instead of waiting 30 minut
 |---|---|---|
 | Editable PDF to Office | High | Rebuilt in Rust from PDFium text positions, with limits shown in the UI and results measured with fixtures |
 | Docker not tested yet | High | Test on the VPS or a Linux machine before deployment |
-| LibreOffice hanging or using too much memory | Medium | Separate profiles, timeout, limited parallelism |
+| LibreOffice hanging or using too much memory | Medium | Separate profiles, timeout, memory limit, limited parallelism |
 | Different fonts on the laptop and the VPS | Medium | Fixed font packages in the image; reference results taken on Linux |
 | Compression not reducing size | Medium | Reported as it is and not counted as success |
 | OCR accuracy | Medium | Show confidence and warnings |

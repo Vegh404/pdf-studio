@@ -9,6 +9,7 @@ pub mod fonts;
 pub mod formats;
 pub mod language;
 pub mod models;
+pub mod network;
 pub mod password;
 pub mod processing;
 pub mod repositories;

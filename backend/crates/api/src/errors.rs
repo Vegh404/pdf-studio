@@ -2,7 +2,7 @@
 
 use axum::{
     Json,
-    http::StatusCode,
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use pdf_studio_core::errors::{AppError, ErrorParams};
@@ -44,7 +44,9 @@ impl IntoResponse for ApiError {
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::InvalidLogin | AppError::NotSignedIn => StatusCode::UNAUTHORIZED,
             AppError::Forbidden => StatusCode::FORBIDDEN,
-            AppError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
+            AppError::TooManyAttempts
+            | AppError::RateLimited { .. }
+            | AppError::TooManyActive { .. } => StatusCode::TOO_MANY_REQUESTS,
             AppError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             AppError::InvalidRequest => StatusCode::BAD_REQUEST,
             AppError::JobExpired | AppError::JobCancelled => StatusCode::GONE,
@@ -70,12 +72,15 @@ impl IntoResponse for ApiError {
             | AppError::LanguageUnavailable
             | AppError::UnsupportedText
             | AppError::ImageTooLarge
+            | AppError::TooComplex
             | AppError::EmptyFile
             | AppError::WrongPassword
             | AppError::WeakPassword
             | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::UploadTimeout => StatusCode::REQUEST_TIMEOUT,
-            AppError::Busy | AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            AppError::Busy | AppError::StorageFull | AppError::Unavailable(_) => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
             AppError::ProcessingTimeout
             | AppError::ProcessingFailed(_)
             | AppError::InFile { .. }
@@ -92,7 +97,13 @@ impl IntoResponse for ApiError {
                 request_id: current_request_id(),
             },
         };
-        (status, Json(body)).into_response()
+        let mut response = (status, Json(body)).into_response();
+        if let AppError::RateLimited { retry_after } = self.0 {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(retry_after));
+        }
+        response
     }
 }
 

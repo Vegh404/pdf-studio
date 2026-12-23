@@ -14,4 +14,5 @@ A self-hosted web app for working with PDF and Office documents. No account is n
 - [Admin dashboard and offline support](docs/ADMIN_AND_PWA.md)
 - [Conversion: how it works, limits, and licenses](docs/CONVERSION.md)
 - [Editor and OCR: how they work, limits, and licenses](docs/EDITOR_AND_OCR.md)
+- [Security: limits, audit findings, and open points](docs/SECURITY.md)
 - [Architecture plan](docs/ARCHITECTURE.md)

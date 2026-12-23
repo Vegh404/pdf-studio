@@ -21,7 +21,7 @@ The engines are installed separately and are not part of this repository. A dist
 ## Isolation
 
 - Every document is opened in a child process, with arguments passed as an array and never through a shell.
-- The child gets an empty environment, a time limit, and a disk limit. Cancelling a job kills it. A crash in an engine fails that one job and leaves the worker running.
+- The child gets an empty environment, a time limit, a memory limit, and a disk limit. Cancelling a job kills it. A crash in an engine fails that one job and leaves the worker running.
 - LibreOffice gets a new profile for each document, with macros, active content, and external links disabled. The profile is deleted afterwards.
 - Memory is limited by the container, not per process. There is no memory limit when the worker runs directly on Windows.
 - Results are opened again before they can be downloaded. PDFs are checked with qpdf, images are decoded, and every part of an Office file is read.

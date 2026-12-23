@@ -75,6 +75,8 @@ pub enum AppError {
     ImageTooLarge,
     #[error("processing timed out")]
     ProcessingTimeout,
+    #[error("processing used too much memory")]
+    TooComplex,
     #[error("processing failed: {0}")]
     ProcessingFailed(String),
     /// Masalah pada salah satu dari beberapa file; `position` dimulai dari 1.
@@ -87,6 +89,12 @@ pub enum AppError {
     UploadTimeout,
     #[error("too many concurrent uploads")]
     Busy,
+    #[error("too many requests from one client")]
+    RateLimited { retry_after: u64 },
+    #[error("too many unfinished jobs from one client")]
+    TooManyActive { max: u32 },
+    #[error("not enough free disk space")]
+    StorageFull,
     #[error("service unavailable: {0}")]
     Unavailable(String),
     #[error("wrong username or password")]
@@ -137,10 +145,14 @@ impl AppError {
             Self::UnsupportedText => "UNSUPPORTED_TEXT",
             Self::ImageTooLarge => "IMAGE_TOO_LARGE",
             Self::ProcessingTimeout => "PROCESSING_TIMEOUT",
+            Self::TooComplex => "TOO_COMPLEX",
             Self::ProcessingFailed(_) => "PROCESSING_FAILED",
             Self::InFile { source, .. } => source.code(),
             Self::UploadTimeout => "UPLOAD_TIMEOUT",
             Self::Busy => "SERVER_BUSY",
+            Self::RateLimited { .. } => "RATE_LIMITED",
+            Self::TooManyActive { .. } => "TOO_MANY_ACTIVE",
+            Self::StorageFull => "STORAGE_FULL",
             Self::Unavailable(_) => "SERVICE_UNAVAILABLE",
             Self::InvalidLogin => "INVALID_LOGIN",
             Self::NotSignedIn => "NOT_SIGNED_IN",
@@ -162,7 +174,8 @@ impl AppError {
                 });
             }
             Self::FileTooLarge { max_bytes } | Self::JobTooLarge { max_bytes } => *max_bytes,
-            Self::TooManyFiles { max }
+            Self::TooManyActive { max }
+            | Self::TooManyFiles { max }
             | Self::TooManyPages { max }
             | Self::TooManyOutputs { max } => u64::from(*max),
             Self::NotEnoughFiles { min } => u64::from(*min),
@@ -254,11 +267,28 @@ impl AppError {
             Self::ProcessingTimeout => {
                 "Dokumen ini terlalu lama diproses. Coba dengan file yang lebih kecil.".into()
             }
+            Self::TooComplex => {
+                "Dokumen ini butuh memori lebih besar dari yang diizinkan. Coba bagi menjadi \
+                 beberapa bagian."
+                    .into()
+            }
             Self::ProcessingFailed(_) => "Dokumen ini tidak berhasil diproses.".into(),
             Self::InFile { position, source } => {
                 format!("File ke-{position}: {}", source.public_message())
             }
             Self::UploadTimeout => "Unggahan terlalu lama. Periksa koneksi lalu coba lagi.".into(),
+            Self::RateLimited { .. } => {
+                "Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar lalu coba lagi."
+                    .into()
+            }
+            Self::TooManyActive { max } => {
+                format!(
+                    "Masih ada {max} dokumen yang sedang diproses. Tunggu salah satunya selesai."
+                )
+            }
+            Self::StorageFull => {
+                "Penyimpanan server sedang penuh. Coba lagi beberapa menit lagi.".into()
+            }
             Self::Busy => "Server sedang sibuk. Coba lagi sebentar lagi.".into(),
             Self::Unavailable(_) => {
                 "Layanan sedang tidak tersedia. Coba lagi sebentar lagi.".into()

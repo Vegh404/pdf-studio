@@ -32,6 +32,8 @@ pub struct Limits {
     pub max_pages: u32,
     /// Batas ruang disk satu proses, termasuk file perantara dan ZIP.
     pub max_scratch_bytes: u64,
+    /// Batas memori satu proses anak.
+    pub max_memory_bytes: u64,
     pub ocr_timeout: Duration,
     pub ocr_max_pages: u32,
     pub ocr_parallel_pages: usize,
@@ -56,6 +58,7 @@ impl Processor {
                 timeout: config.process_timeout,
                 max_pages: config.max_pages_per_job,
                 max_scratch_bytes: config.max_job_bytes * 3,
+                max_memory_bytes: config.engine_memory_bytes,
                 ocr_timeout: config.ocr_timeout,
                 ocr_max_pages: config.ocr_max_pages,
                 ocr_parallel_pages: config.ocr_parallel_pages,

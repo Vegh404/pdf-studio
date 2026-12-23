@@ -74,7 +74,7 @@ File content, extension, and Content-Type must agree. After expiry every job end
 
 - **Documents are only processed while `pdf-studio-worker` is running.** The API never opens document contents. The worker needs qpdf, LibreOffice, PDFium, and Tesseract, located through `QPDF_PATH`, `SOFFICE_PATH`, `PDFIUM_PATH`, `TESSERACT_PATH`, and `TESSDATA_PATH`. It refuses to start if one is missing.
 - `SOFFICE_PATH` must point to `soffice.bin`. The `soffice` launcher starts a second process that would survive a cancelled job.
-- Every engine runs as a child process with a time and disk limit. Cancelling a job kills it immediately.
+- Every engine runs as a child process with a time, memory, and disk limit. See [SECURITY.md](SECURITY.md). Cancelling a job kills it immediately.
 - Results are opened again and checked before they can be downloaded.
 - Processing again replaces the previous results without extending the retention period.
 - Runs that produce more than one file also offer a ZIP. The limit is 500 files per run.
@@ -138,6 +138,8 @@ npm run lint
 npm run test
 npm run build
 ```
+
+`npm run preview` serves the production build at <http://localhost:4173> with the security headers from `frontend/security.ts`. Check new pages there, because the development server does not send them.
 
 Each backend test creates its own temporary database, so development data is not touched.
 

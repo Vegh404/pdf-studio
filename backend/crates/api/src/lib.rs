@@ -3,6 +3,7 @@
 pub mod admin;
 pub mod api;
 pub mod errors;
+pub mod limits;
 pub mod middleware;
 
 use std::sync::Arc;
@@ -21,6 +22,7 @@ pub struct AppState {
     pub storage: JobStorage,
     pub upload_slots: Arc<Semaphore>,
     pub logins: Arc<LoginGuard>,
+    pub limiter: Arc<limits::Limiter>,
     pub stats: api::StatsCache,
 }
 
@@ -31,6 +33,7 @@ impl AppState {
             storage: JobStorage::new(config.storage_root.clone()),
             upload_slots: Arc::new(Semaphore::new(config.max_concurrent_uploads)),
             logins: Arc::default(),
+            limiter: Arc::new(limits::Limiter::new(&config)),
             stats: api::StatsCache::default(),
             config: Arc::new(config),
         }
@@ -43,6 +46,10 @@ pub fn build_router(state: AppState) -> Result<Router, AppError> {
         .nest("/api", api::router(&state.config))
         .fallback(errors::not_found)
         .method_not_allowed_fallback(errors::method_not_allowed)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            limits::guard,
+        ))
         .with_state(state);
     Ok(middleware::apply(router, cors))
 }

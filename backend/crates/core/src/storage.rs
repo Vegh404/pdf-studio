@@ -49,6 +49,23 @@ impl JobStorage {
             .map_err(failed("mark root"))
     }
 
+    /// Menyisakan ruang supaya disk yang penuh tidak ikut menjatuhkan database.
+    pub async fn ensure_space(&self, min_free_bytes: u64) -> Result<(), AppError> {
+        let root = self.root.clone();
+        let free = tokio::task::spawn_blocking(move || fs4::available_space(root))
+            .await
+            .map_err(|_| AppError::Internal("free space check panicked".into()))?
+            .map_err(failed("measure free space"))?;
+        if free < min_free_bytes {
+            tracing::error!(
+                alert = "storage_almost_full",
+                free_mb = free / (1024 * 1024)
+            );
+            return Err(AppError::StorageFull);
+        }
+        Ok(())
+    }
+
     /// Tanpa pemeriksaan ini, volume yang lepas akan terlihat seperti file yang sudah terhapus.
     pub async fn verify(&self) -> Result<(), AppError> {
         let marker = fs::symlink_metadata(self.root.join(ROOT_MARKER))
