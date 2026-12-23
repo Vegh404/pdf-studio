@@ -1,5 +1,6 @@
 import { Upload } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
+import { useText } from '../../lib/i18n';
 
 interface Props {
   accept: string[];
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function Dropzone({ accept, multiple, hint, disabled, onFiles }: Props) {
+  const t = useText();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -35,9 +37,7 @@ export function Dropzone({ accept, multiple, hint, disabled, onFiles }: Props) {
       }`}
     >
       <Upload size={32} aria-hidden className="text-brand" />
-      <p className="mt-4 text-lg font-bold">
-        {over ? 'Lepaskan untuk mengunggah' : `Tarik file ke sini`}
-      </p>
+      <p className="mt-4 text-lg font-bold">{over ? t.upload.release : t.upload.drop}</p>
       <p id="batas-file" className="mt-1 text-sm text-muted">
         {hint}
       </p>
@@ -48,7 +48,7 @@ export function Dropzone({ accept, multiple, hint, disabled, onFiles }: Props) {
         onClick={() => input.current?.click()}
         className="mt-6 min-h-12 cursor-pointer rounded-xl bg-brand px-6 font-bold text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Pilih file
+        {t.upload.choose}
       </button>
       <input
         ref={input}

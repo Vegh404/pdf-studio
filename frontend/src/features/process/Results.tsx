@@ -1,6 +1,7 @@
 import { Download, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { downloadUrl, type JobFile } from '../../lib/api';
+import { useText } from '../../lib/i18n';
 import { ImageViewer } from '../pdf/ImageViewer';
 import { PdfViewer } from '../pdf/PdfViewer';
 import { formatSize, isImage, isPdf } from '../upload/files';
@@ -13,13 +14,14 @@ interface Props {
 
 const ICON_BUTTON =
   'grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:text-ink';
-const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 });
 
 function Savings({ before, after }: { before: number; after: number }) {
+  const t = useText();
+  const percent = new Intl.NumberFormat(t.locale, { style: 'percent', maximumFractionDigits: 1 });
   const rows = [
-    ['Ukuran awal', formatSize(before)],
-    ['Ukuran akhir', formatSize(after)],
-    ['Lebih kecil', percent.format(1 - after / before)],
+    [t.results.before, formatSize(before, t)],
+    [t.results.after, formatSize(after, t)],
+    [t.results.saved, percent.format(1 - after / before)],
   ];
   return (
     <dl className="grid grid-cols-3 gap-3 border-b [&>div:last-child>dd]:text-optimize border-line px-5 py-4">
@@ -40,6 +42,7 @@ const REBUILT: Record<string, string> = {
 };
 
 export function Results({ toolId, jobId, files }: Props) {
+  const t = useText();
   const [opened, setOpened] = useState<JobFile | null>(null);
   const outputs = files.filter((file) => file.role === 'output');
   const archive = files.find((file) => file.role === 'archive');
@@ -57,7 +60,7 @@ export function Results({ toolId, jobId, files }: Props) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <h2 id="hasil" className="text-lg font-bold">
-          {outputs.length > 1 ? `${outputs.length} file siap diunduh` : 'File siap diunduh'}
+          {outputs.length > 1 ? t.results.readyCount(outputs.length) : t.results.ready}
         </h2>
         <a
           href={downloadUrl(jobId, main.id)}
@@ -65,7 +68,7 @@ export function Results({ toolId, jobId, files }: Props) {
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand px-5 font-bold text-on-brand"
         >
           <Download size={18} aria-hidden />
-          {archive ? 'Unduh semua (ZIP)' : 'Unduh hasil'}
+          {archive ? t.results.downloadAll : t.results.download}
         </a>
       </div>
       {toolId === 'compress' && input && (
@@ -73,7 +76,7 @@ export function Results({ toolId, jobId, files }: Props) {
       )}
       {rebuilt && (
         <p className="border-b border-line px-5 py-3 text-sm leading-relaxed text-muted">
-          Disusun ulang dari PDF. Buka di {rebuilt} dan bandingkan dengan aslinya sebelum dipakai.
+          {t.results.rebuilt(rebuilt)}
         </p>
       )}
       <ul className="max-h-96 divide-y divide-line overflow-y-auto">
@@ -84,15 +87,15 @@ export function Results({ toolId, jobId, files }: Props) {
                 {file.name}
               </p>
               <p className="text-sm text-muted">
-                {formatSize(file.size_bytes)}
-                {file.page_count !== null && ` · ${file.page_count} halaman`}
+                {formatSize(file.size_bytes, t)}
+                {file.page_count !== null && ` · ${t.common.pages(file.page_count)}`}
               </p>
             </div>
             {(isPdf(file.name) || isImage(file.name)) && (
               <button
                 type="button"
                 onClick={() => setOpened(file)}
-                aria-label={`Pratinjau ${file.name}`}
+                aria-label={t.common.preview(file.name)}
                 className={ICON_BUTTON}
               >
                 <Eye size={18} aria-hidden />
@@ -101,7 +104,7 @@ export function Results({ toolId, jobId, files }: Props) {
             <a
               href={downloadUrl(jobId, file.id)}
               download
-              aria-label={`Unduh ${file.name}`}
+              aria-label={t.common.download(file.name)}
               className={ICON_BUTTON}
             >
               <Download size={18} aria-hidden />

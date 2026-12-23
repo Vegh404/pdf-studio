@@ -1,6 +1,19 @@
 //! Error domain. Setiap varian punya kode stabil dan pesan yang aman untuk pengguna.
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use utoipa::ToSchema;
+
+/// Angka di dalam pesan, supaya klien bisa menyusun pesannya sendiri dalam bahasa lain.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ErrorParams {
+    /// Urutan file yang bermasalah, dimulai dari 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<usize>,
+    /// Batas yang dilanggar: byte untuk ukuran, selain itu jumlah file atau halaman.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u64>,
+}
 
 #[derive(Debug, Error)]
 pub enum AppError {
@@ -107,6 +120,29 @@ impl AppError {
             Self::Unavailable(_) => "SERVICE_UNAVAILABLE",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
+    }
+
+    /// `None` jika pesannya tidak memuat angka.
+    pub fn params(&self) -> Option<ErrorParams> {
+        let limit = match self {
+            Self::InFile { position, source } => {
+                return Some(ErrorParams {
+                    file: Some(*position),
+                    ..source.params().unwrap_or_default()
+                });
+            }
+            Self::FileTooLarge { max_bytes } | Self::JobTooLarge { max_bytes } => *max_bytes,
+            Self::TooManyFiles { max }
+            | Self::TooManyPages { max }
+            | Self::TooManyOutputs { max } => u64::from(*max),
+            Self::NotEnoughFiles { min } => u64::from(*min),
+            Self::PageOutOfRange { pages } => u64::from(*pages),
+            _ => return None,
+        };
+        Some(ErrorParams {
+            file: None,
+            limit: Some(limit),
+        })
     }
 
     /// Pesan untuk pengguna. Detail internal hanya masuk log.

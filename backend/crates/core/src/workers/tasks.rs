@@ -204,8 +204,7 @@ impl TaskWorker {
         let mut tx = self.pool.begin().await?;
         jobs::lock(&mut tx, task.job_id).await?;
         if repo::close(&mut tx, task, &self.id, "failed").await? {
-            let detail = (error.code(), error.public_message());
-            repo::finish_job(&mut tx, task.job_id, "failed", Some((detail.0, &detail.1))).await?;
+            repo::finish_job(&mut tx, task.job_id, "failed", Some(error)).await?;
         }
         tx.commit().await?;
         Ok(Outcome::Failed)

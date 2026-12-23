@@ -4,7 +4,10 @@
 
 mod common;
 
-use axum::http::{Method, StatusCode};
+use axum::{
+    body::Body,
+    http::{Method, Request, StatusCode, header},
+};
 use common::{Client, PDF, PDF_MIME, TestApp, age_job};
 use pdf_studio_core::{repositories::cleanup::heartbeat, workers::PROCESSING_WORKER};
 use serde_json::{Value, json};
@@ -120,14 +123,15 @@ async fn failures_are_visible_and_retryable(pool: PgPool) {
     for sql in [
         "UPDATE job_tasks SET status = 'failed'",
         "UPDATE processing_jobs SET status = 'failed', outcome = 'failed',
-                error_code = 'CORRUPT_FILE', error_message = 'File rusak.'",
+                error_code = 'CORRUPT_FILE', error_message = 'File rusak.',
+                error_params = '{\"file\": 2}'",
     ] {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
     let shown = app.call(&client, Method::GET, "").await.json();
     assert_eq!(
         shown["job"]["error"],
-        json!({"code": "CORRUPT_FILE", "message": "File rusak."})
+        json!({"code": "CORRUPT_FILE", "message": "File rusak.", "params": {"file": 2}})
     );
     let retried = app.process(&client, &compress).await;
     assert_eq!(retried.status, StatusCode::ACCEPTED);
@@ -147,4 +151,28 @@ async fn processing_health_follows_the_worker(pool: PgPool) {
         (up.status, up.json()),
         (StatusCode::OK, json!({"status": "up"}))
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn language_and_error_numbers_reach_the_other_side(pool: PgPool) {
+    let app = TestApp::new(pool.clone(), &[]).await;
+    let (client, ids) = job(&app, "merge", 2).await;
+    let short = json!({"tool": "merge", "file_ids": [ids[0]]});
+    let refused = app.process(&client, &short).await.json();
+    assert_eq!(refused["error"]["params"], json!({"limit": 2}));
+
+    let request = Request::post(format!("/api/jobs/{}/process", client.id))
+        .header(header::AUTHORIZATION, format!("Bearer {}", client.token))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::ACCEPT_LANGUAGE, "en-US,en;q=0.9")
+        .body(Body::from(
+            json!({"tool": "merge", "file_ids": ids}).to_string(),
+        ))
+        .unwrap();
+    assert_eq!(app.send(request).await.status, StatusCode::ACCEPTED);
+    let language: String = sqlx::query_scalar("SELECT language FROM job_tasks")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(language, "en");
 }

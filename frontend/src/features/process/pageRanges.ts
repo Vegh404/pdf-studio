@@ -1,6 +1,7 @@
 import type { PageRange } from '../../lib/api';
+import type { Message } from '../../lib/i18n';
 
-type Parsed = { ranges: PageRange[]; error?: undefined } | { ranges?: undefined; error: string };
+type Parsed = { ranges: PageRange[]; error?: undefined } | { ranges?: undefined; error: Message };
 
 /** Membaca tulisan seperti "1, 3, 5-8". Server memeriksa ulang terhadap isi dokumen. */
 export function parseRanges(text: string, pages: number): Parsed {
@@ -8,16 +9,16 @@ export function parseRanges(text: string, pages: number): Parsed {
     .split(/[,;]/)
     .map((part) => part.trim())
     .filter(Boolean);
-  if (parts.length === 0) return { error: 'Isi minimal satu halaman, misalnya 1-5.' };
+  if (parts.length === 0) return { error: (t) => t.ranges.empty };
   const ranges: PageRange[] = [];
   for (const part of parts) {
     const match = /^(\d{1,6})(?:\s*[-–]\s*(\d{1,6}))?$/.exec(part);
-    if (!match) return { error: `“${part}” bukan nomor halaman. Contoh yang benar: 1, 3, 5-8.` };
+    if (!match) return { error: (t) => t.ranges.notPage(part) };
     const from = Number(match[1]);
     const to = Number(match[2] ?? match[1]);
-    if (from < 1) return { error: 'Nomor halaman dimulai dari 1.' };
-    if (to < from) return { error: `Rentang ${part} terbalik. Tulis ${to}-${from}.` };
-    if (to > pages) return { error: `Dokumen ini hanya punya ${pages} halaman.` };
+    if (from < 1) return { error: (t) => t.ranges.fromOne };
+    if (to < from) return { error: (t) => t.ranges.reversed(part, to, from) };
+    if (to > pages) return { error: (t) => t.ranges.outside(pages) };
     ranges.push({ from, to });
   }
   return { ranges };

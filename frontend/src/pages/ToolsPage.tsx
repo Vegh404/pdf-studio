@@ -4,27 +4,28 @@ import { CATEGORIES, CATEGORY_ORDER } from '../features/tools/categories';
 import { LoadError } from '../features/tools/LoadError';
 import { ToolCard } from '../features/tools/ToolCard';
 import { useTools } from '../features/tools/useTools';
+import { errorMessage } from '../lib/api';
+import { useLanguage, useText } from '../lib/i18n';
 
 export function ToolsPage() {
+  const t = useText();
+  const language = useLanguage();
   const { data, error, isPending, isFetching, refetch } = useTools();
   const [query, setQuery] = useState('');
 
   const term = query.trim().toLowerCase();
   const matches = (data?.tools ?? []).filter((tool) =>
-    `${tool.name} ${tool.description}`.toLowerCase().includes(term),
+    `${tool.name[language]} ${tool.description[language]}`.toLowerCase().includes(term),
   );
 
   return (
     <div className="pt-12">
-      <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tools</h1>
-      <p className="mt-3 max-w-xl leading-relaxed text-muted">
-        Anda sudah bisa mencoba mengunggah file. Pemrosesannya masih dikerjakan dan dibuka satu per
-        satu.
-      </p>
+      <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t.tools.title}</h1>
+      <p className="mt-3 max-w-xl leading-relaxed text-muted">{t.tools.intro}</p>
 
       <div className="relative mt-8 max-w-md">
         <label htmlFor="cari-tool" className="sr-only">
-          Cari tool
+          {t.tools.search}
         </label>
         <Search
           size={18}
@@ -36,14 +37,14 @@ export function ToolsPage() {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Cari, misalnya Word"
+          placeholder={t.tools.searchHint}
           className="h-12 w-full rounded-xl border border-line bg-surface pr-4 pl-11 placeholder:text-muted"
         />
       </div>
 
       {isPending && (
         <div role="status" className="mt-10">
-          <span className="sr-only">Memuat daftar tool</span>
+          <span className="sr-only">{t.tools.loadingList}</span>
           <div className="grid gap-4 motion-safe:animate-pulse sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }, (_, index) => (
               <div key={index} className="h-32 rounded-2xl bg-line/60" />
@@ -53,12 +54,16 @@ export function ToolsPage() {
       )}
 
       {error && (
-        <LoadError message={error.message} retrying={isFetching} onRetry={() => void refetch()} />
+        <LoadError
+          message={errorMessage(error)(t)}
+          retrying={isFetching}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {data && matches.length === 0 && (
         <p role="status" className="mt-10 text-muted">
-          Tidak ada tool yang cocok dengan “{query.trim()}”.
+          {t.tools.noMatch(query.trim())}
         </p>
       )}
 
@@ -71,7 +76,7 @@ export function ToolsPage() {
               id={`kategori-${category}`}
               className={`text-lg font-bold ${CATEGORIES[category].text}`}
             >
-              {CATEGORIES[category].label}
+              {t.tools.categories[category]}
             </h2>
             <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {tools.map((tool) => (

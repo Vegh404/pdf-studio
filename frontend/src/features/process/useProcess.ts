@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getJob, startProcess, type JobDetail, type ProcessOptions } from '../../lib/api';
+import {
+  errorMessage,
+  getJob,
+  startProcess,
+  type JobDetail,
+  type ProcessOptions,
+} from '../../lib/api';
 
 const isBusy = (status: string | undefined) => status === 'queued' || status === 'processing';
 
@@ -25,10 +31,11 @@ export function useProcess(jobId: string | null) {
   });
 
   const job = query.data?.job;
+  const failure = mutation.error ?? (job?.status === 'failed' ? job.error : null);
   return {
     busy: mutation.isPending || isBusy(job?.status),
     queued: job?.status === 'queued',
-    error: mutation.error?.message ?? (job?.status === 'failed' ? job.error?.message : undefined),
+    error: failure ? errorMessage(failure) : null,
     results: job?.status === 'completed' ? (query.data?.files ?? []) : [],
     start: (options: ProcessOptions) => mutation.mutate(options),
   };

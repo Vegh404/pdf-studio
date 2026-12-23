@@ -15,7 +15,7 @@ pub async fn insert(
 ) -> Result<Job, AppError> {
     Ok(sqlx::query_as(
         "INSERT INTO processing_jobs (id, access_token_hash, tool_type) VALUES ($1, $2, $3)
-         RETURNING id, tool_type, status, error_code, error_message, created_at, expires_at,
+         RETURNING id, tool_type, status, error_code, error_message, error_params, created_at, expires_at,
                    abandon_at AS deadline, clock_timestamp() AS server_time",
     )
     .bind(id)
@@ -31,7 +31,7 @@ pub async fn find_by_token(
     token_hash: &[u8],
 ) -> Result<Option<Job>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT id, tool_type, status, error_code, error_message, created_at, expires_at,
+        "SELECT id, tool_type, status, error_code, error_message, error_params, created_at, expires_at,
                 COALESCE(expires_at, abandon_at) AS deadline, clock_timestamp() AS server_time
          FROM processing_jobs WHERE id = $1 AND access_token_hash = $2",
     )
@@ -49,7 +49,7 @@ pub async fn lock(tx: &mut PgConnection, id: Uuid) -> Result<Job, AppError> {
         .execute(&mut *tx)
         .await?;
     sqlx::query_as(
-        "SELECT id, tool_type, status, error_code, error_message, created_at, expires_at,
+        "SELECT id, tool_type, status, error_code, error_message, error_params, created_at, expires_at,
                 COALESCE(expires_at, abandon_at) AS deadline, clock_timestamp() AS server_time
          FROM processing_jobs WHERE id = $1",
     )
@@ -71,7 +71,7 @@ pub async fn mark_uploading(
              expires_at = COALESCE(expires_at, now() + make_interval(mins => $2)),
              status = 'uploading'
          WHERE id = $1
-         RETURNING id, tool_type, status, error_code, error_message, created_at, expires_at,
+         RETURNING id, tool_type, status, error_code, error_message, error_params, created_at, expires_at,
                    expires_at AS deadline, clock_timestamp() AS server_time",
     )
     .bind(id)

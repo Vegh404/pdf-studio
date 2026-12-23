@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from '../components/Layout';
+import { useText } from '../lib/i18n';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PrivacyPage } from '../pages/PrivacyPage';
@@ -12,6 +13,7 @@ const ToolPage = lazy(() =>
 );
 
 export function AppRoutes() {
+  const t = useText();
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -23,7 +25,7 @@ export function AppRoutes() {
             <Suspense
               fallback={
                 <p role="status" className="pt-12 text-muted">
-                  Memuat tool�
+                  {t.common.loadingTool}
                 </p>
               }
             >
@@ -31,7 +33,8 @@ export function AppRoutes() {
             </Suspense>
           }
         />
-        <Route path="privasi" element={<PrivacyPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="privasi" element={<Navigate to="/privacy" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

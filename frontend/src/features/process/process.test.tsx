@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../lib/api';
+import { setLanguage } from '../../lib/i18n';
 import { UploadPanel } from '../upload/UploadPanel';
 
 vi.mock('../../lib/api', async (original) => ({
@@ -51,8 +52,8 @@ async function open(id: string, inputs = ['a'], extension = 'pdf') {
   vi.mocked(api.getJob).mockResolvedValue({ job: JOB, files });
   const tool: api.Tool = {
     id,
-    name: id,
-    description: '',
+    name: { id, en: id },
+    description: { id: '', en: '' },
     category: 'organize',
     status: 'available',
     accepts: ['pdf'],
@@ -87,6 +88,24 @@ describe('proses', () => {
     expect(await sent()).toEqual({ tool: 'merge', file_ids: ['a', 'b'] });
     expect(await screen.findByText(/Menunggu giliran di server/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hapus a.pdf' })).toBeDisabled();
+  });
+
+  it('menampilkan pilihan, hasil, dan kegagalan dalam bahasa Inggris', async () => {
+    setLanguage('en');
+    await open('split');
+    expect(screen.getByText(/would create 4 files. The limit is 3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /By range/ }));
+    fireEvent.change(screen.getByLabelText('Page ranges'), { target: { value: '1-4' } });
+    expect(screen.getByText('1 file from 4 pages')).toBeInTheDocument();
+    vi.mocked(api.getJob).mockResolvedValue({
+      job: { ...JOB, status: 'failed', error: { code: 'PAGE_OUT_OF_RANGE', params: { limit: 3 } } },
+      files: [file('a', 'input')],
+    });
+    click('Split PDF');
+    expect(await screen.findByText(/only has 3 pages/, {}, { timeout: 3000 })).toBeInTheDocument();
+    // Pesan yang sudah tampil ikut berganti.
+    act(() => setLanguage('id'));
+    expect(screen.getByText(/hanya punya 3 halaman/)).toBeInTheDocument();
   });
 
   it('meminta minimal dua file untuk digabung', async () => {
@@ -148,14 +167,14 @@ describe('proses', () => {
 
   it('menampilkan alasan gagal dan mengizinkan mencoba lagi', async () => {
     await open('compress');
-    const error = { code: 'NOT_SMALLER', message: 'Tidak bisa diperkecil lagi.' };
+    const error = { code: 'NOT_SMALLER' };
     vi.mocked(api.getJob).mockResolvedValue({
       job: { ...JOB, status: 'failed', error },
       files: [file('a', 'input')],
     });
     click('Kompres PDF');
     expect(
-      await screen.findByText('Tidak bisa diperkecil lagi.', {}, { timeout: 3000 }),
+      await screen.findByText(/tidak bisa diperkecil lagi/, {}, { timeout: 3000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kompres PDF' })).toBeEnabled();
   });

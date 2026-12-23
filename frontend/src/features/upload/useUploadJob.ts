@@ -4,6 +4,7 @@ import {
   cancelJob,
   createJob,
   deleteFile,
+  errorMessage,
   getJob,
   uploadFile,
   type Job,
@@ -11,6 +12,7 @@ import {
   type Limits,
   type Tool,
 } from '../../lib/api';
+import type { Dictionary, Message } from '../../lib/i18n';
 import { checkFile, maxFiles } from './files';
 
 export interface UploadItem {
@@ -22,13 +24,10 @@ export interface UploadItem {
   fileId?: string;
   /** Tidak ada setelah halaman dimuat ulang; isinya lalu diambil dari server. */
   file?: File;
-  error?: string;
+  error?: Message;
 }
 
 const ENDED = new Set(['JOB_EXPIRED', 'JOB_CANCELLED', 'NOT_FOUND']);
-
-const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : 'Terjadi kesalahan. Coba lagi.';
 
 const fromServer = (file: JobFile): UploadItem => ({
   key: file.id,
@@ -69,7 +68,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Message | null>(null);
   const [restoring, setRestoring] = useState(() => recall(storageKey) !== null);
 
   const jobRef = useRef<string | null>(null);
@@ -123,7 +122,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
             remember(storageKey, null);
             if (error.code === 'JOB_EXPIRED') setExpired(true);
           } else {
-            setNotice(messageOf(error));
+            setNotice(() => errorMessage(error));
           }
         })
         .finally(() => {
@@ -162,7 +161,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
     } catch (error) {
       if (run !== session.current || controller.signal.aborted) return;
       if (error instanceof ApiError && error.code === 'JOB_EXPIRED') expire();
-      else patch(key, { state: 'failed', error: messageOf(error) });
+      else patch(key, { state: 'failed', error: errorMessage(error) });
     } finally {
       uploads.current.delete(key);
     }
@@ -194,7 +193,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
       }
     }
     if (skipped > 0) {
-      setNotice(`${skipped} file tidak ditambahkan. Tool ini menerima paling banyak ${max} file.`);
+      setNotice(() => (t: Dictionary) => t.upload.skipped(skipped, max));
     }
     setItems((current) => [...current, ...added]);
   };
@@ -211,7 +210,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
           return;
         }
         if (!(error instanceof ApiError && error.code === 'NOT_FOUND')) {
-          setNotice(messageOf(error));
+          setNotice(() => errorMessage(error));
           return;
         }
       }
@@ -234,7 +233,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
         await cancelJob(id);
       } catch (error) {
         if (!(error instanceof ApiError && ENDED.has(error.code))) {
-          setNotice(messageOf(error));
+          setNotice(() => errorMessage(error));
           return;
         }
       }

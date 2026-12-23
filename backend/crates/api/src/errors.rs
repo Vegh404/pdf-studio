@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use pdf_studio_core::errors::AppError;
+use pdf_studio_core::errors::{AppError, ErrorParams};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -21,6 +21,8 @@ pub struct ErrorBody {
     #[schema(example = "NOT_FOUND")]
     pub code: &'static str,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub params: Option<ErrorParams>,
     pub request_id: String,
 }
 
@@ -77,6 +79,7 @@ impl IntoResponse for ApiError {
             error: ErrorBody {
                 code: self.0.code(),
                 message: self.0.public_message(),
+                params: self.0.params(),
                 request_id: current_request_id(),
             },
         };

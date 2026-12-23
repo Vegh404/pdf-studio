@@ -8,20 +8,22 @@ use axum::{
         multipart::{MultipartError, MultipartRejection},
         rejection::JsonRejection,
     },
-    http::{HeaderName, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
 use futures_util::{Stream, StreamExt, stream};
 use pdf_studio_core::{
     config::AppEnv,
-    errors::AppError,
+    errors::{AppError, ErrorParams},
+    language::Language,
     models::{Job, JobFile},
     processing::options::ProcessOptions,
     repositories, services,
     storage::ReceivedFile,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::types::Json as Stored;
 use tokio::time::{Instant, timeout_at};
 use tokio_util::io::ReaderStream;
 use utoipa::ToSchema;
@@ -60,12 +62,18 @@ pub struct JobError {
     #[schema(example = "PASSWORD_PROTECTED")]
     code: String,
     message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    params: Option<ErrorParams>,
 }
 
 impl From<Job> for JobView {
     fn from(job: Job) -> Self {
         let error = match (job.status.as_str(), job.error_code, job.error_message) {
-            ("failed", Some(code), Some(message)) => Some(JobError { code, message }),
+            ("failed", Some(code), Some(message)) => Some(JobError {
+                code,
+                message,
+                params: job.error_params.map(|Stored(params)| params),
+            }),
             _ => None,
         };
         Self {
@@ -319,7 +327,10 @@ pub async fn remove_file(
 #[utoipa::path(
     post,
     path = "/api/jobs/{job_id}/process",
-    params(("job_id" = Uuid, Path)),
+    params(
+        ("job_id" = Uuid, Path),
+        ("Accept-Language" = Option<String>, Header, description = "Bahasa nama file hasil: id atau en")
+    ),
     request_body = ProcessOptions,
     responses(
         (status = 202, body = JobView),
@@ -333,15 +344,19 @@ pub async fn remove_file(
 pub async fn process(
     State(state): State<AppState>,
     access: JobAccess,
+    headers: HeaderMap,
     body: Result<Json<ProcessOptions>, JsonRejection>,
 ) -> Result<(StatusCode, Json<JobView>), ApiError> {
     let Json(options) = body.map_err(|_| AppError::InvalidRequest)?;
+    let accepted = headers.get(header::ACCEPT_LANGUAGE);
+    let language = Language::from_header(accepted.and_then(|value| value.to_str().ok()));
     let job = services::jobs::start(
         &state.pool,
         &state.storage,
         &state.config,
         access.job.id,
         &options,
+        language,
     )
     .await?;
     Ok((StatusCode::ACCEPTED, Json(job.into())))

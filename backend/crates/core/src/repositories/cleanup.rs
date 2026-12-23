@@ -75,7 +75,7 @@ pub async fn finish(pool: &PgPool, claim: Claim) -> Result<bool, AppError> {
         "UPDATE processing_jobs j
          SET status = 'cleaned', cleanup_status = 'done', cleaned_at = now(),
              access_token_hash = NULL, cleanup_next_attempt_at = NULL, cleanup_last_error = NULL,
-             error_message = NULL,
+             error_message = NULL, error_params = NULL,
              metadata = (
                  SELECT jsonb_build_object(
                      'input_files', count(*) FILTER (WHERE file_role = 'input'),

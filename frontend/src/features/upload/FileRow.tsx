@@ -1,6 +1,7 @@
 import { Download, Eye, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { downloadUrl } from '../../lib/api';
+import { useText, type Dictionary } from '../../lib/i18n';
 import { ImageViewer } from '../pdf/ImageViewer';
 import { PageCanvas } from '../pdf/PageCanvas';
 import type { PdfSource } from '../pdf/pdf';
@@ -19,16 +20,16 @@ interface Props {
   onRemove: () => void;
 }
 
-function statusText({ state, progress, error }: UploadItem): string {
+function statusText({ state, progress, error }: UploadItem, t: Dictionary): string {
   switch (state) {
     case 'waiting':
-      return 'Menunggu giliran';
+      return t.upload.waiting;
     case 'uploading':
-      return progress < 1 ? `Mengunggah ${Math.round(progress * 100)}%` : 'Memeriksa file';
+      return progress < 1 ? t.upload.uploading(Math.round(progress * 100)) : t.upload.checking;
     case 'done':
-      return 'Terunggah';
+      return t.upload.done;
     case 'failed':
-      return error ?? 'Gagal diunggah';
+      return error?.(t) ?? t.upload.failed;
   }
 }
 
@@ -56,14 +57,15 @@ function usePicture(item: UploadItem, jobId: string | null): string | null {
 }
 
 export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Props) {
+  const t = useText();
   const [opened, setOpened] = useState(false);
   const { document: pdf, error: unreadable } = usePdf(source);
   const picture = usePicture(item, jobId);
   const failed = item.state === 'failed' || unreadable !== null;
   const details = [
-    formatSize(item.size),
-    pdf && `${pdf.numPages} halaman`,
-    unreadable ?? statusText(item),
+    formatSize(item.size, t),
+    pdf && t.common.pages(pdf.numPages),
+    unreadable?.(t) ?? statusText(item, t),
   ];
   return (
     <div className="px-3 py-3 sm:px-5">
@@ -87,7 +89,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
           <button
             type="button"
             onClick={() => setOpened(true)}
-            aria-label={`Pratinjau ${item.name}`}
+            aria-label={t.common.preview(item.name)}
             className={ICON_BUTTON}
           >
             <Eye size={18} aria-hidden />
@@ -97,7 +99,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
           <a
             href={downloadUrl(jobId, item.fileId)}
             download
-            aria-label={`Unduh ${item.name}`}
+            aria-label={t.common.download(item.name)}
             className={`${ICON_BUTTON} max-sm:hidden`}
           >
             <Download size={18} aria-hidden />
@@ -107,7 +109,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
           type="button"
           disabled={disabled}
           onClick={onRemove}
-          aria-label={`Hapus ${item.name}`}
+          aria-label={t.common.remove(item.name)}
           className={ICON_BUTTON}
         >
           <X size={18} aria-hidden />
@@ -116,7 +118,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
       {item.state === 'uploading' && (
         <div
           role="progressbar"
-          aria-label={`Progress ${item.name}`}
+          aria-label={t.upload.progress(item.name)}
           aria-valuenow={Math.round(item.progress * 100)}
           aria-valuemin={0}
           aria-valuemax={100}

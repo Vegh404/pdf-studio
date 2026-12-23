@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { id } from '../../lib/i18n/id';
 import { chunkRanges, countPages, parseRanges } from './pageRanges';
 
 describe('rentang halaman', () => {
@@ -18,7 +19,7 @@ describe('rentang halaman', () => {
     ['5-2', /Tulis 2-5/],
     ['9-11', /hanya punya 10 halaman/],
   ])('menolak "%s"', (text, message) => {
-    expect(parseRanges(text, 10).error).toMatch(message);
+    expect(parseRanges(text, 10).error?.(id)).toMatch(message);
   });
 
   it('membagi kelompok dengan sisa di akhir', () => {

@@ -16,6 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useText } from '../lib/i18n';
 
 interface AreaProps {
   ids: string[];
@@ -25,17 +26,17 @@ interface AreaProps {
 
 /** Daftar yang bisa diurutkan dengan mouse, sentuhan, atau keyboard. */
 export function SortableArea({ ids, onMove, children }: AreaProps) {
+  const t = useText();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const position = (id: string | number) => ids.indexOf(String(id)) + 1;
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Memindahkan urutan ${position(active.id)}.`,
-    onDragOver: ({ over }) => (over ? `Berada di urutan ${position(over.id)}.` : undefined),
-    onDragEnd: ({ over }) =>
-      over ? `Diletakkan di urutan ${position(over.id)}.` : 'Batal dipindahkan.',
-    onDragCancel: () => 'Batal dipindahkan.',
+    onDragStart: ({ active }) => t.sortable.start(position(active.id)),
+    onDragOver: ({ over }) => (over ? t.sortable.over(position(over.id)) : undefined),
+    onDragEnd: ({ over }) => (over ? t.sortable.end(position(over.id)) : t.sortable.cancelled),
+    onDragCancel: () => t.sortable.cancelled,
   };
   return (
     <DndContext
@@ -44,8 +45,7 @@ export function SortableArea({ ids, onMove, children }: AreaProps) {
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable:
-            'Tekan spasi untuk mengangkat, tombol panah untuk memindahkan, spasi lagi untuk meletakkan, dan Escape untuk batal.',
+          draggable: t.sortable.instructions,
         },
       }}
       onDragEnd={({ active, over }) => {
@@ -69,6 +69,7 @@ interface ItemProps {
 }
 
 export function SortableItem({ id, label, disabled, className, children }: ItemProps) {
+  const t = useText();
   const {
     attributes,
     listeners,
@@ -84,7 +85,7 @@ export function SortableItem({ id, label, disabled, className, children }: ItemP
       ref={setActivatorNodeRef}
       {...attributes}
       {...listeners}
-      aria-label={`Geser ${label}`}
+      aria-label={t.sortable.drag(label)}
       className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted hover:text-ink active:cursor-grabbing"
     >
       <GripVertical size={18} aria-hidden />

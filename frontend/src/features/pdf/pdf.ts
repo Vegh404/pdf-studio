@@ -6,6 +6,7 @@ import {
   type PDFDocumentLoadingTask,
   type PDFDocumentProxy,
 } from 'pdfjs-dist';
+import type { Message } from '../../lib/i18n';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -33,7 +34,5 @@ export async function openPdf(source: PdfSource): Promise<PDFDocumentLoadingTask
     : getDocument({ ...assets, data: await source.arrayBuffer() });
 }
 
-export const describePdfError = (error: unknown): string =>
-  error instanceof PasswordException
-    ? 'PDF ini terkunci password. Buka kuncinya dulu, lalu unggah lagi.'
-    : 'Pratinjau tidak bisa dibuka. File mungkin rusak.';
+export const describePdfError = (error: unknown): Message =>
+  error instanceof PasswordException ? (t) => t.viewer.locked : (t) => t.viewer.broken;

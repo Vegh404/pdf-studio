@@ -1,11 +1,13 @@
+import { getLanguage, type Language, type Message } from './i18n';
+
 export type ToolCategory = 'convert' | 'organize' | 'optimize' | 'edit' | 'ocr';
 
 export type FileFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'jpeg' | 'png';
 
 export interface Tool {
   id: string;
-  name: string;
-  description: string;
+  name: Record<Language, string>;
+  description: Record<Language, string>;
   category: ToolCategory;
   status: 'available' | 'upload_only' | 'coming_soon';
   accepts: FileFormat[];
@@ -26,13 +28,25 @@ export interface ToolList {
   limits: Limits;
 }
 
+/** Angka di dalam pesan error. */
+export interface ErrorParams {
+  /** Urutan file yang bermasalah, dimulai dari 1. */
+  file?: number;
+  limit?: number;
+}
+
+export interface ErrorDetail {
+  code: string;
+  params?: ErrorParams | undefined;
+}
+
 export interface Job {
   id: string;
   tool: string;
   status: string;
   expires_at: string | null;
   server_time: string;
-  error: { code: string; message: string } | null;
+  error: ErrorDetail | null;
 }
 
 export interface JobFile {
@@ -69,31 +83,37 @@ export type ProcessOptions =
   | { tool: 'image-to-pdf'; file_ids: string[]; page_size: PageSize }
   | { tool: 'pdf-to-image'; format: ImageFormat; dpi: number; ranges: PageRange[] };
 
-export class ApiError extends Error {
+export class ApiError extends Error implements ErrorDetail {
   readonly code: string;
+  readonly params: ErrorParams | undefined;
   readonly requestId: string | undefined;
 
-  constructor(code: string, message: string, requestId?: string) {
-    super(message);
+  constructor(code: string, params?: ErrorParams, requestId?: string) {
+    super(code);
     this.name = 'ApiError';
     this.code = code;
+    this.params = params;
     this.requestId = requestId;
   }
 }
 
-interface ErrorPayload {
-  error?: { code?: string; message?: string; request_id?: string };
-}
+/** Pesan disusun dari kode, bukan dari teks server, supaya bisa tampil dalam semua bahasa. */
+export const errorMessage =
+  (error: unknown): Message =>
+  ({ errors }) => {
+    const { code, params = {} } = (error ?? {}) as Partial<ErrorDetail>;
+    const codes: Partial<Record<string, (params: ErrorParams) => string>> = errors.codes;
+    const message = (code && codes[code]?.(params)) || errors.unknown;
+    return params.file ? errors.inFile(params.file, message) : message;
+  };
 
-const NETWORK_MESSAGE = 'Server tidak dapat dihubungi. Periksa koneksi Anda.';
+interface ErrorPayload {
+  error?: { code?: string; params?: ErrorParams; request_id?: string };
+}
 
 function toApiError(body: unknown): ApiError {
   const detail = (body as ErrorPayload | null)?.error;
-  return new ApiError(
-    detail?.code ?? 'UNEXPECTED_RESPONSE',
-    detail?.message ?? 'Server memberi jawaban yang tidak dikenali. Coba lagi sebentar lagi.',
-    detail?.request_id,
-  );
+  return new ApiError(detail?.code ?? 'UNEXPECTED_RESPONSE', detail?.params, detail?.request_id);
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
@@ -102,7 +122,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     response = await fetch(`/api${path}`, init);
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new ApiError('NETWORK_ERROR', NETWORK_MESSAGE);
+    throw new ApiError('NETWORK_ERROR');
   }
   if (response.status === 204) return undefined as T;
   const body: unknown = await response.json().catch(() => null);
@@ -115,7 +135,8 @@ export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>(path
 const post = <T>(path: string, body: unknown) =>
   request<T>(path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    // Bahasa menentukan nama file hasil.
+    headers: { 'content-type': 'application/json', 'accept-language': getLanguage() },
     body: JSON.stringify(body),
   });
 
@@ -160,10 +181,10 @@ export function uploadFile(
       if (xhr.status === 201 && xhr.response) resolve(xhr.response);
       else reject(toApiError(xhr.response));
     };
-    xhr.onerror = () => reject(new ApiError('NETWORK_ERROR', NETWORK_MESSAGE));
-    xhr.onabort = () => reject(new ApiError('ABORTED', 'Unggahan dibatalkan.'));
+    xhr.onerror = () => reject(new ApiError('NETWORK_ERROR'));
+    xhr.onabort = () => reject(new ApiError('ABORTED'));
     if (signal.aborted) {
-      reject(new ApiError('ABORTED', 'Unggahan dibatalkan.'));
+      reject(new ApiError('ABORTED'));
       return;
     }
     signal.addEventListener('abort', () => xhr.abort(), { once: true });

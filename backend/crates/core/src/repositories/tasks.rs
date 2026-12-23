@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use sqlx::{FromRow, PgConnection, PgPool};
+use sqlx::{FromRow, PgConnection, PgPool, types::Json};
 use uuid::Uuid;
 
-use crate::errors::AppError;
+use crate::{errors::AppError, language::Language};
 
 const MAX_ATTEMPTS: i32 = 3;
 
@@ -15,6 +15,7 @@ pub struct TaskRow {
     pub kind: String,
     pub tool_type: String,
     pub options: serde_json::Value,
+    pub language: Language,
     pub attempt: i32,
     pub deadline: DateTime<Utc>,
     pub server_time: DateTime<Utc>,
@@ -26,19 +27,22 @@ pub async fn enqueue(
     job_id: Uuid,
     kind: &str,
     options: &serde_json::Value,
+    language: Language,
 ) -> Result<Uuid, AppError> {
     let id = sqlx::query_scalar(
-        "INSERT INTO job_tasks (job_id, kind, options) VALUES ($1, $2, $3) RETURNING id",
+        "INSERT INTO job_tasks (job_id, kind, options, language) VALUES ($1, $2, $3, $4)
+         RETURNING id",
     )
     .bind(job_id)
     .bind(kind)
     .bind(options)
+    .bind(language)
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query(
         "UPDATE processing_jobs
          SET status = 'queued', outcome = NULL, completed_at = NULL,
-             error_code = NULL, error_message = NULL
+             error_code = NULL, error_message = NULL, error_params = NULL
          WHERE id = $1",
     )
     .bind(job_id)
@@ -55,7 +59,7 @@ pub async fn claim(
 ) -> Result<Option<TaskRow>, AppError> {
     let mut tx = pool.begin().await?;
     let row: Option<TaskRow> = sqlx::query_as(
-        "SELECT t.id, t.job_id, t.kind, j.tool_type, t.options, t.attempt + 1 AS attempt,
+        "SELECT t.id, t.job_id, t.kind, j.tool_type, t.options, t.language, t.attempt + 1 AS attempt,
                 j.expires_at AS deadline, clock_timestamp() AS server_time
          FROM job_tasks t JOIN processing_jobs j ON j.id = t.job_id
          WHERE (t.status = 'queued' OR (t.status = 'running' AND t.lease_until <= now()))
@@ -176,17 +180,19 @@ pub async fn finish_job(
     tx: &mut PgConnection,
     job_id: Uuid,
     status: &'static str,
-    error: Option<(&str, &str)>,
+    error: Option<&AppError>,
 ) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE processing_jobs
-         SET status = $2, outcome = $2, completed_at = now(), error_code = $3, error_message = $4
+         SET status = $2, outcome = $2, completed_at = now(), error_code = $3,
+             error_message = $4, error_params = $5
          WHERE id = $1 AND status = 'processing'",
     )
     .bind(job_id)
     .bind(status)
-    .bind(error.map(|(code, _)| code))
-    .bind(error.map(|(_, message)| message))
+    .bind(error.map(AppError::code))
+    .bind(error.map(AppError::public_message))
+    .bind(error.and_then(AppError::params).map(Json))
     .execute(tx)
     .await?;
     Ok(())

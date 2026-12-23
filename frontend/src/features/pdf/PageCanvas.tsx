@@ -1,5 +1,6 @@
 import type { RenderTask } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
+import { useText } from '../../lib/i18n';
 import type { PdfDocument } from './pdf';
 
 interface Props {
@@ -28,6 +29,7 @@ export function PageCanvas({
   zoom = 1,
   label,
 }: Props) {
+  const t = useText();
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
@@ -89,7 +91,7 @@ export function PageCanvas({
       style={{ minWidth: width, minHeight: height }}
     >
       {failed ? (
-        <span className="p-2 text-center text-xs text-muted">Halaman ini gagal ditampilkan</span>
+        <span className="p-2 text-center text-xs text-muted">{t.viewer.pageFailed}</span>
       ) : (
         <canvas
           ref={canvas}

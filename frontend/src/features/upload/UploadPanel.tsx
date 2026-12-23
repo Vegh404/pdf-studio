@@ -1,5 +1,6 @@
 import { SortableArea, SortableItem } from '../../components/Sortable';
 import { downloadUrl, type Limits, type Tool } from '../../lib/api';
+import { useText } from '../../lib/i18n';
 import { ProcessPanel } from '../process/ProcessPanel';
 import { Results } from '../process/Results';
 import { useProcess } from '../process/useProcess';
@@ -10,14 +11,13 @@ import { acceptedExtensions, formatSize, maxFiles } from './files';
 import { useUploadJob, type UploadItem } from './useUploadJob';
 
 export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
+  const t = useText();
   const job = useUploadJob(tool, limits);
   const process = useProcess(job.jobId);
   const extensions = acceptedExtensions(tool);
   const max = maxFiles(tool, limits);
   const full = job.items.filter((item) => item.state !== 'failed').length >= max;
-  const hint = `${extensions.join(', ')} · maksimal ${formatSize(limits.max_upload_bytes)} per file${
-    max > 1 ? ` · sampai ${max} file` : ''
-  }`;
+  const hint = t.upload.hint(extensions.join(', '), formatSize(limits.max_upload_bytes, t), max);
 
   const sourceOf = (item: UploadItem) => {
     if (item.state !== 'done' || !item.name.toLowerCase().endsWith('.pdf')) return null;
@@ -31,8 +31,7 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
     <div>
       {job.expired && (
         <p role="alert" className="mb-4 rounded-2xl border border-line bg-surface p-5">
-          <strong>Masa simpan sudah habis.</strong> File sebelumnya tidak bisa dibuka lagi. Unggah
-          ulang untuk memulai lagi.
+          <strong>{t.upload.expiredTitle}</strong> {t.upload.expiredBody}
         </p>
       )}
       <Dropzone
@@ -42,14 +41,10 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
         disabled={full || job.restoring || process.busy}
         onFiles={job.add}
       />
-      {full && max === 1 && (
-        <p className="mt-3 text-sm text-muted">
-          Tool ini memakai satu file. Hapus file di bawah untuk menggantinya.
-        </p>
-      )}
+      {full && max === 1 && <p className="mt-3 text-sm text-muted">{t.upload.singleFile}</p>}
       {job.notice && (
         <p role="alert" className="mt-4 font-semibold text-organize">
-          {job.notice}
+          {job.notice(t)}
         </p>
       )}
 
@@ -60,14 +55,14 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-5 py-3">
             <h2 id="daftar-file" className="font-bold">
-              File Anda
+              {t.upload.yourFiles}
             </h2>
             <button
               type="button"
               onClick={() => void job.reset()}
               className="min-h-11 cursor-pointer text-sm font-bold text-organize hover:underline"
             >
-              Batalkan dan kosongkan
+              {t.upload.clear}
             </button>
           </div>
           <SortableArea ids={job.items.map(({ key }) => key)} onMove={job.move}>
@@ -115,13 +110,12 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
 
       <p className="mt-4 leading-relaxed text-muted">
         {job.deadline === null ? (
-          <>
-            Semua file dihapus otomatis {limits.retention_minutes} menit setelah unggahan pertama.
-          </>
+          t.upload.autoDelete(limits.retention_minutes)
         ) : (
           <>
-            Akses ke file berakhir dalam <Countdown deadline={job.deadline} onExpire={job.expire} />
-            , lalu semuanya dihapus otomatis. Membuka atau mengunduh file tidak menambah waktu.
+            {t.upload.countdown[0]}
+            <Countdown deadline={job.deadline} onExpire={job.expire} />
+            {t.upload.countdown[1]}
           </>
         )}
       </p>

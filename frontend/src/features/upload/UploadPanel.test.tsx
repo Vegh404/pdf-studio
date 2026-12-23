@@ -19,8 +19,8 @@ vi.mock('../pdf/usePdf', () => ({ usePdf: () => ({ document: null, error: null }
 
 const TOOL: api.Tool = {
   id: 'merge',
-  name: 'Gabung PDF',
-  description: '',
+  name: { id: 'Gabung PDF', en: 'Merge PDF' },
+  description: { id: '', en: '' },
   category: 'organize',
   status: 'upload_only',
   accepts: ['pdf'],
@@ -111,9 +111,7 @@ describe('panel unggah', () => {
   });
 
   it('menampilkan penolakan server pada file yang bersangkutan lalu lanjut', async () => {
-    vi.mocked(api.uploadFile).mockRejectedValueOnce(
-      new api.ApiError('FILE_MISMATCH', 'Isi file tidak sesuai.'),
-    );
+    vi.mocked(api.uploadFile).mockRejectedValueOnce(new api.ApiError('FILE_MISMATCH'));
     open();
     choose(pdf('palsu.pdf'), pdf('b.pdf'));
     expect(await screen.findByText(/Isi file tidak sesuai/)).toBeInTheDocument();
@@ -127,7 +125,7 @@ describe('panel unggah', () => {
         new Promise((_, reject) => {
           signal = abort;
           progress(0.4);
-          abort.addEventListener('abort', () => reject(new api.ApiError('ABORTED', '')));
+          abort.addEventListener('abort', () => reject(new api.ApiError('ABORTED')));
         }),
     );
     open();

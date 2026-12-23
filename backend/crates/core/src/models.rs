@@ -2,11 +2,11 @@
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use sqlx::FromRow;
+use sqlx::{FromRow, types::Json};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::formats::FileFormat;
+use crate::{errors::ErrorParams, formats::FileFormat, language::Text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -30,8 +30,8 @@ pub enum ToolStatus {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct Tool {
     pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
+    pub name: Text,
+    pub description: Text,
     pub category: ToolCategory,
     pub status: ToolStatus,
     pub accepts: &'static [FileFormat],
@@ -45,6 +45,7 @@ pub struct Job {
     pub status: String,
     pub error_code: Option<String>,
     pub error_message: Option<String>,
+    pub error_params: Option<Json<ErrorParams>>,
     pub created_at: DateTime<Utc>,
     /// Kosong sampai upload pertama diterima.
     pub expires_at: Option<DateTime<Utc>>,

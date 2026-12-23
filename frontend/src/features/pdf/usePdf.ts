@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { Message } from '../../lib/i18n';
 import type { PdfDocument, PdfSource } from './pdf';
 
 export interface PdfState {
   document: PdfDocument | null;
-  error: string | null;
+  error: Message | null;
 }
 
 const LOADING: PdfState = { document: null, error: null };
@@ -31,7 +32,7 @@ export function usePdf(source: PdfSource | null): PdfState {
       }
     })().catch(() => {
       if (active) {
-        const error = 'Pratinjau tidak bisa dimuat. Periksa koneksi Anda.';
+        const error: Message = (t) => t.viewer.offline;
         setResult({ source, state: { document: null, error } });
       }
     });

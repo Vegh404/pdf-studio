@@ -4,6 +4,7 @@ pub mod options;
 
 use crate::{
     formats::FileFormat::{self, Docx, Jpeg, Pdf, Png, Pptx, Xlsx},
+    language::Text,
     models::{
         Tool,
         ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize},
@@ -11,10 +12,14 @@ use crate::{
     },
 };
 
+const fn text(id: &'static str, en: &'static str) -> Text {
+    Text { id, en }
+}
+
 const fn tool(
     id: &'static str,
-    name: &'static str,
-    description: &'static str,
+    name: Text,
+    description: Text,
     category: ToolCategory,
     accepts: &'static [FileFormat],
     multiple: bool,
@@ -34,8 +39,11 @@ const fn tool(
 pub static TOOLS: &[Tool] = &[
     tool(
         "merge",
-        "Gabung PDF",
-        "Satukan beberapa PDF dengan urutan pilihan Anda.",
+        text("Gabung PDF", "Merge PDF"),
+        text(
+            "Satukan beberapa PDF dengan urutan pilihan Anda.",
+            "Combine several PDFs in the order you choose.",
+        ),
         Organize,
         &[Pdf],
         true,
@@ -43,8 +51,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "split",
-        "Pisah PDF",
-        "Ambil halaman atau rentang menjadi file sendiri.",
+        text("Pisah PDF", "Split PDF"),
+        text(
+            "Ambil halaman atau rentang menjadi file sendiri.",
+            "Turn pages or ranges into separate files.",
+        ),
         Organize,
         &[Pdf],
         false,
@@ -52,8 +63,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "organize",
-        "Atur Halaman",
-        "Putar, hapus, urutkan, atau gandakan halaman.",
+        text("Atur Halaman", "Organize Pages"),
+        text(
+            "Putar, hapus, urutkan, atau gandakan halaman.",
+            "Rotate, delete, reorder, or duplicate pages.",
+        ),
         Organize,
         &[Pdf],
         false,
@@ -61,8 +75,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "compress",
-        "Kompres PDF",
-        "Perkecil ukuran file dan lihat selisihnya.",
+        text("Kompres PDF", "Compress PDF"),
+        text(
+            "Perkecil ukuran file dan lihat selisihnya.",
+            "Reduce the file size and see the difference.",
+        ),
         Optimize,
         &[Pdf],
         false,
@@ -70,8 +87,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "docx-to-pdf",
-        "Word ke PDF",
-        "Ubah dokumen DOCX menjadi PDF.",
+        text("Word ke PDF", "Word to PDF"),
+        text(
+            "Ubah dokumen DOCX menjadi PDF.",
+            "Turn DOCX documents into PDF.",
+        ),
         Convert,
         &[Docx],
         false,
@@ -79,8 +99,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "xlsx-to-pdf",
-        "Excel ke PDF",
-        "Ubah lembar kerja XLSX menjadi PDF.",
+        text("Excel ke PDF", "Excel to PDF"),
+        text(
+            "Ubah lembar kerja XLSX menjadi PDF.",
+            "Turn XLSX workbooks into PDF.",
+        ),
         Convert,
         &[Xlsx],
         false,
@@ -88,8 +111,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "pptx-to-pdf",
-        "PowerPoint ke PDF",
-        "Ubah presentasi PPTX menjadi PDF.",
+        text("PowerPoint ke PDF", "PowerPoint to PDF"),
+        text(
+            "Ubah presentasi PPTX menjadi PDF.",
+            "Turn PPTX presentations into PDF.",
+        ),
         Convert,
         &[Pptx],
         false,
@@ -97,8 +123,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "pdf-to-docx",
-        "PDF ke Word",
-        "Susun ulang teks menjadi dokumen editable.",
+        text("PDF ke Word", "PDF to Word"),
+        text(
+            "Susun ulang teks menjadi dokumen editable.",
+            "Rebuild the text as an editable document.",
+        ),
         Convert,
         &[Pdf],
         false,
@@ -106,8 +135,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "pdf-to-xlsx",
-        "PDF ke Excel",
-        "Deteksi tabel menjadi baris dan kolom.",
+        text("PDF ke Excel", "PDF to Excel"),
+        text(
+            "Deteksi tabel menjadi baris dan kolom.",
+            "Detect tables as rows and columns.",
+        ),
         Convert,
         &[Pdf],
         false,
@@ -115,8 +147,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "pdf-to-pptx",
-        "PDF ke PowerPoint",
-        "Susun ulang halaman menjadi slide.",
+        text("PDF ke PowerPoint", "PDF to PowerPoint"),
+        text(
+            "Susun ulang halaman menjadi slide.",
+            "Rebuild pages as slides.",
+        ),
         Convert,
         &[Pdf],
         false,
@@ -124,8 +159,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "image-to-pdf",
-        "Gambar ke PDF",
-        "Jadikan JPG dan PNG satu file PDF.",
+        text("Gambar ke PDF", "Images to PDF"),
+        text(
+            "Jadikan JPG dan PNG satu file PDF.",
+            "Turn JPG and PNG files into one PDF.",
+        ),
         Convert,
         &[Jpeg, Png],
         true,
@@ -133,8 +171,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "pdf-to-image",
-        "PDF ke Gambar",
-        "Ekspor halaman menjadi JPG atau PNG.",
+        text("PDF ke Gambar", "PDF to Images"),
+        text(
+            "Ekspor halaman menjadi JPG atau PNG.",
+            "Export pages as JPG or PNG.",
+        ),
         Convert,
         &[Pdf],
         false,
@@ -142,8 +183,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "edit",
-        "Edit PDF",
-        "Tambah teks, gambar, sorotan, dan tanda tangan.",
+        text("Edit PDF", "Edit PDF"),
+        text(
+            "Tambah teks, gambar, sorotan, dan tanda tangan.",
+            "Add text, images, highlights, and signatures.",
+        ),
         Edit,
         &[Pdf],
         false,
@@ -151,8 +195,11 @@ pub static TOOLS: &[Tool] = &[
     ),
     tool(
         "ocr",
-        "OCR",
-        "Kenali teks pada dokumen hasil scan.",
+        text("OCR", "OCR"),
+        text(
+            "Kenali teks pada dokumen hasil scan.",
+            "Recognize text in scanned documents.",
+        ),
         Ocr,
         &[Pdf, Jpeg, Png],
         false,

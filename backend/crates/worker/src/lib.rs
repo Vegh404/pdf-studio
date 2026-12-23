@@ -112,6 +112,7 @@ impl Processor {
                     storage: &self.storage,
                     run: self.engine.start(&scratch, self.limits, cancel),
                     max_pages: self.limits.max_pages,
+                    language: task.language,
                 };
                 work.process(&task)
             })

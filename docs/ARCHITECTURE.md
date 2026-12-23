@@ -93,8 +93,8 @@ ImageMagick is replaced by the `image` crate and PDFium, which reduces the numbe
 
 | Table | Main columns |
 |---|---|
-| `processing_jobs` | id, access_token_hash, tool_type, status, created_at, **first_upload_at**, **expires_at**, **abandon_at**, started_at, completed_at, cleanup_status, cleanup_attempts, cleanup_next_attempt_at, cleanup_last_error, error_code, error_message, metadata |
-| `job_tasks` | id, job_id, kind, options, status, progress, attempt, worker_id, lease_until, created_at, finished_at |
+| `processing_jobs` | id, access_token_hash, tool_type, status, created_at, **first_upload_at**, **expires_at**, **abandon_at**, started_at, completed_at, cleanup_status, cleanup_attempts, cleanup_next_attempt_at, cleanup_last_error, error_code, error_message, error_params, metadata |
+| `job_tasks` | id, job_id, kind, options, language, status, progress, attempt, worker_id, lease_until, created_at, finished_at |
 | `job_files` | id, job_id, original_name, internal_name, relative_path, mime_type, size_bytes, page_count, sort_order, file_role, status, created_at, expires_at |
 | `processing_events` | id, job_id, event_type, message, metadata, created_at |
 | `admin_users` | id, username, password_hash, role, is_active, created_at, updated_at, last_login_at |
@@ -137,7 +137,7 @@ Editor text and PDF passwords will not be stored in the database. Both will be w
 | `GET /api/admin/overview`, `/stats`, `/jobs`, `/errors`, `/system`, `/activity` | Dashboard (planned) |
 | `GET`, `PUT /api/admin/settings` | Settings (planned) |
 
-Error format: `{"error":{"code":"JOB_EXPIRED","message":"...","request_id":"..."}}`. An expired job returns `410`. A wrong token and a missing job both return `404`, so the existence of a job is not revealed.
+Error format: `{"error":{"code":"TOO_MANY_FILES","message":"...","params":{"limit":20},"request_id":"..."}}`. `params` is present only when the message contains numbers: `limit`, and `file` for the position of the affected file. An expired job returns `410`. A wrong token and a missing job both return `404`, so the existence of a job is not revealed.
 
 **Job status**
 

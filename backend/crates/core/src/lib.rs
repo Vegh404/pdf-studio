@@ -6,6 +6,7 @@ pub mod config;
 pub mod database;
 pub mod errors;
 pub mod formats;
+pub mod language;
 pub mod models;
 pub mod processing;
 pub mod repositories;

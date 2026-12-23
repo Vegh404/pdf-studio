@@ -1,17 +1,14 @@
 import { Link } from 'react-router';
 import type { Tool } from '../../lib/api';
+import { useLanguage, useText } from '../../lib/i18n';
 import { CATEGORIES } from './categories';
 import { ToolIcon } from './ToolIcon';
 
-const STATUS_LABEL: Record<Tool['status'], string | null> = {
-  available: null,
-  upload_only: 'Coba unggah, proses segera hadir',
-  coming_soon: 'Segera hadir',
-};
-
 export function ToolCard({ tool }: { tool: Tool }) {
+  const t = useText();
+  const language = useLanguage();
   const category = CATEGORIES[tool.category];
-  const label = STATUS_LABEL[tool.status];
+  const label = tool.status === 'available' ? null : t.tools.status[tool.status];
   const open = tool.status !== 'coming_soon';
   return (
     <li
@@ -28,13 +25,13 @@ export function ToolCard({ tool }: { tool: Tool }) {
         <h3 className="font-bold">
           {open ? (
             <Link to={`/tools/${tool.id}`} className="after:absolute after:inset-0">
-              {tool.name}
+              {tool.name[language]}
             </Link>
           ) : (
-            tool.name
+            tool.name[language]
           )}
         </h3>
-        <p className="mt-1 text-sm leading-relaxed text-muted">{tool.description}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">{tool.description[language]}</p>
         {label && <p className={`mt-3 text-xs font-bold ${category.text}`}>{label}</p>}
       </div>
     </li>

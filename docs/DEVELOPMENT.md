@@ -52,7 +52,7 @@ File content, extension, and Content-Type must agree. After expiry every job end
 
 ## Processing documents
 
-`POST /api/jobs/{id}/process` queues the job and answers `202`. Poll `GET /api/jobs/{id}` until the status is `completed` or `failed`; the reason for a failure is in `job.error`.
+`POST /api/jobs/{id}/process` queues the job and answers `202`. Poll `GET /api/jobs/{id}` until the status is `completed` or `failed`; the reason for a failure is in `job.error`. The `Accept-Language` header decides the language of result file names: `id` gives `gabungan.pdf`, any other language gives `merged.pdf`. Without the header, names are in Indonesian.
 
 | Tool | Example request |
 |---|---|
@@ -80,6 +80,15 @@ File content, extension, and Content-Type must agree. After expiry every job end
 - Compression only touches 8-bit RGB and grayscale images. If the result is not smaller, the job fails with `NOT_SMALLER`.
 
 Conversion details and limits are described in [CONVERSION.md](CONVERSION.md).
+
+## Interface languages
+
+The interface is in Indonesian and English. It starts in Indonesian when the browser language is Indonesian and in English otherwise; the header switch overrides this and is remembered in the browser.
+
+- Interface text lives in `frontend/src/lib/i18n/id.ts` and `en.ts`. `id.ts` defines the shape, so a key missing from `en.ts` fails the type check.
+- Tool names and descriptions are defined in both languages in `backend/crates/core/src/processing.rs` and served by `GET /api/tools`.
+- Errors are translated from their `code` and `params`. A new error code in `core/src/errors.rs` also needs an entry in both dictionaries; until then users see a general message. The `message` field in API responses is always in Indonesian.
+- Text kept in component state is stored as a `Message` function rather than a string, so it changes with the language.
 
 ## Automatic deletion
 

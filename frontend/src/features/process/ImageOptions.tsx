@@ -1,70 +1,51 @@
 import { useState } from 'react';
 import type { ImageFormat, PageSize } from '../../lib/api';
+import { useText } from '../../lib/i18n';
 import type { UploadItem } from '../upload/useUploadJob';
 import { Choice } from './Choice';
 import { countPages, parseRanges } from './pageRanges';
 import type { OptionsProps } from './ProcessPanel';
 import { RunButton } from './RunButton';
 
-const SIZES: { value: PageSize; title: string; detail: string }[] = [
-  {
-    value: 'fit',
-    title: 'Ikuti gambar',
-    detail: 'Halaman seukuran bentuk gambar, tanpa tepi putih.',
-  },
-  {
-    value: 'a4',
-    title: 'Kertas A4',
-    detail: 'Tegak atau mendatar mengikuti gambar, dengan margin untuk dicetak.',
-  },
-];
+const SIZES: PageSize[] = ['fit', 'a4'];
 
 export function ImagesToPdf({
   items,
   disabled,
   onRun,
 }: Pick<OptionsProps, 'disabled' | 'onRun'> & { items: UploadItem[] }) {
+  const t = useText();
   const [size, setSize] = useState<PageSize>('fit');
   const ids = items.flatMap((item) => (item.fileId ? [item.fileId] : []));
   const unfinished = items.some(({ state }) => state === 'waiting' || state === 'uploading');
   return (
     <>
       <Choice
-        legend="Ukuran halaman"
+        legend={t.images.sizeLegend}
         name="ukuran-halaman"
         value={size}
         options={SIZES}
+        texts={t.images.sizes}
         disabled={disabled}
         onChange={setSize}
       />
-      {ids.length > 1 && (
-        <p className="mt-4 text-sm text-muted">
-          Satu gambar menjadi satu halaman, dari file paling atas ke paling bawah. Geser file untuk
-          mengubah urutannya.
-        </p>
-      )}
+      {ids.length > 1 && <p className="mt-4 text-sm text-muted">{t.images.order}</p>}
       <RunButton
         disabled={disabled || unfinished || ids.length === 0}
         onClick={() => onRun({ tool: 'image-to-pdf', file_ids: ids, page_size: size })}
       >
-        {ids.length > 1 ? `Jadikan PDF ${ids.length} halaman` : 'Jadikan PDF'}
+        {ids.length > 1 ? t.images.toPdfCount(ids.length) : t.images.toPdf}
       </RunButton>
     </>
   );
 }
 
-const FORMATS: { value: ImageFormat; title: string; detail: string }[] = [
-  { value: 'jpeg', title: 'JPG', detail: 'File lebih kecil. Cocok untuk foto dan berbagi.' },
-  { value: 'png', title: 'PNG', detail: 'Tanpa kompresi yang merusak. Teks tetap tajam.' },
-];
+const FORMATS: ImageFormat[] = ['jpeg', 'png'];
 type Dpi = '96' | '150' | '300';
-const RESOLUTIONS: { value: Dpi; title: string; detail: string }[] = [
-  { value: '96', title: 'Layar', detail: '96 dpi. Ringan untuk dikirim.' },
-  { value: '150', title: 'Standar', detail: '150 dpi. Nyaman dibaca saat diperbesar.' },
-  { value: '300', title: 'Cetak', detail: '300 dpi. File paling besar.' },
-];
+const RESOLUTIONS: Dpi[] = ['96', '150', '300'];
 
 export function PdfToImages({ pdf, limits, disabled, onRun }: OptionsProps) {
+  const t = useText();
   const [format, setFormat] = useState<ImageFormat>('jpeg');
   const [dpi, setDpi] = useState<Dpi>('150');
   const [text, setText] = useState('');
@@ -72,30 +53,30 @@ export function PdfToImages({ pdf, limits, disabled, onRun }: OptionsProps) {
   const parsed = text.trim() === '' ? { ranges: [], error: undefined } : parseRanges(text, pages);
   const count = parsed.ranges?.length ? countPages(parsed.ranges) : pages;
   const error =
-    parsed.error ??
-    (count > limits.max_output_files
-      ? `Paling banyak ${limits.max_output_files} halaman sekali ekspor. Isi halaman yang diperlukan saja.`
-      : null);
+    parsed.error?.(t) ??
+    (count > limits.max_output_files ? t.images.tooMany(limits.max_output_files) : null);
   return (
     <div className="space-y-6">
       <Choice
-        legend="Format gambar"
+        legend={t.images.formatLegend}
         name="format"
         value={format}
         options={FORMATS}
+        texts={t.images.formats}
         disabled={disabled}
         onChange={setFormat}
       />
       <Choice
-        legend="Resolusi"
+        legend={t.images.resolutionLegend}
         name="resolusi"
         value={dpi}
         options={RESOLUTIONS}
+        texts={t.images.resolutions}
         disabled={disabled}
         onChange={setDpi}
       />
       <label className="block font-semibold">
-        Halaman (kosongkan untuk semua)
+        {t.images.pagesLabel}
         <input
           value={text}
           disabled={disabled}
@@ -107,8 +88,7 @@ export function PdfToImages({ pdf, limits, disabled, onRun }: OptionsProps) {
         />
       </label>
       <p id="hasil-gambar" className={`text-sm ${error ? 'text-organize' : 'text-muted'}`}>
-        {error ?? `${count} dari ${pages} halaman akan menjadi gambar.`} Hasilnya gambar, bukan
-        dokumen Office editable.
+        {error ?? t.images.summary(count, pages)} {t.images.notEditable}
       </p>
       <RunButton
         disabled={disabled || error !== null}
@@ -117,7 +97,7 @@ export function PdfToImages({ pdf, limits, disabled, onRun }: OptionsProps) {
           onRun({ tool: 'pdf-to-image', format, dpi: Number(dpi), ranges: parsed.ranges })
         }
       >
-        Ekspor gambar
+        {t.images.run}
       </RunButton>
     </div>
   );

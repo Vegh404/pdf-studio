@@ -10,6 +10,7 @@ use crate::{
     config::Config,
     errors::AppError,
     formats::{self, FileFormat},
+    language::Language,
     models::{Job, JobFile, Tool, ToolStatus},
     processing::{find_tool, options::ProcessOptions},
     repositories::{jobs as repo, tasks},
@@ -181,6 +182,7 @@ pub async fn start(
     config: &Config,
     job_id: Uuid,
     options: &ProcessOptions,
+    language: Language,
 ) -> Result<Job, AppError> {
     options.validate(config.max_pages_per_job)?;
     let mut tx = pool.begin().await?;
@@ -211,7 +213,7 @@ pub async fn start(
     let replaced = repo::delete_results(&mut tx, job_id).await?;
     let stored = serde_json::to_value(options)
         .map_err(|_| AppError::Internal("options cannot be stored".into()))?;
-    tasks::enqueue(&mut tx, job_id, "process", &stored).await?;
+    tasks::enqueue(&mut tx, job_id, "process", &stored, language).await?;
     let details = json!({ "input_files": inputs.len() });
     repo::record_event(
         &mut tx,

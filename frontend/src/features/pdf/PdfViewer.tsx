@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Maximize, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useText } from '../../lib/i18n';
 import { formatSize } from '../upload/files';
 import { PageCanvas } from './PageCanvas';
 import type { PdfSource } from './pdf';
@@ -36,6 +37,7 @@ function Control(props: {
 }
 
 export function PdfViewer({ name, size, source, onClose }: Props) {
+  const t = useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLOListElement>(null);
@@ -95,7 +97,7 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
   return (
     <dialog
       ref={dialog}
-      aria-label={`Pratinjau ${name}`}
+      aria-label={t.common.preview(name)}
       onClose={onClose}
       onKeyDown={onKeyDown}
       className="m-auto h-[94dvh] max-h-none w-[min(72rem,96vw)] max-w-none overflow-hidden rounded-2xl border border-line bg-canvas text-ink backdrop:bg-black/60"
@@ -105,12 +107,12 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
           <div className="mr-auto min-w-0">
             <h2 className="truncate font-bold">{name}</h2>
             <p className="truncate text-sm text-muted">
-              {[formatSize(size), count > 0 && `${count} halaman`, paper]
+              {[formatSize(size, t), count > 0 && t.common.pages(count), paper]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
           </div>
-          <Control label="Tutup pratinjau" onClick={() => dialog.current?.close()}>
+          <Control label={t.viewer.close} onClick={() => dialog.current?.close()}>
             <X size={20} aria-hidden />
           </Control>
         </header>
@@ -119,14 +121,14 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
           {pdf && (
             <ol
               ref={strip}
-              aria-label="Daftar halaman"
+              aria-label={t.viewer.pageList}
               className="flex shrink-0 gap-2 overflow-auto border-line bg-surface p-3 max-sm:border-t sm:w-36 sm:flex-col sm:border-r"
             >
               {Array.from({ length: count }, (_, index) => index + 1).map((number) => (
                 <li key={number} className="shrink-0">
                   <button
                     type="button"
-                    aria-label={`Buka halaman ${number}`}
+                    aria-label={t.viewer.openPage(number)}
                     aria-current={number === page ? 'page' : undefined}
                     onClick={() => go(number)}
                     className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-xs font-semibold sm:w-full ${
@@ -138,7 +140,7 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
                       page={number}
                       width={72}
                       height={84}
-                      label={`Halaman ${number}`}
+                      label={t.viewer.page(number)}
                     />
                     {number}
                   </button>
@@ -151,7 +153,7 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
             <div className="grid min-h-full w-max min-w-full place-items-center p-4">
               {error ? (
                 <p role="alert" className="max-w-xs text-center">
-                  {error}
+                  {error(t)}
                 </p>
               ) : pdf && box.width > 0 ? (
                 <PageCanvas
@@ -160,11 +162,11 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
                   width={box.width}
                   height={box.height}
                   zoom={ZOOMS[zoom]}
-                  label={`Halaman ${page} dari ${count}`}
+                  label={t.viewer.pageOf(page, count)}
                 />
               ) : (
                 <p role="status" className="text-muted">
-                  Membuka PDF…
+                  {t.viewer.opening}
                 </p>
               )}
             </div>
@@ -174,11 +176,11 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
         {pdf && (
           <footer className="flex flex-wrap items-center justify-center gap-x-4 border-t border-line bg-surface px-3 py-1">
             <div className="flex items-center">
-              <Control label="Halaman sebelumnya" disabled={page <= 1} onClick={() => go(page - 1)}>
+              <Control label={t.viewer.previous} disabled={page <= 1} onClick={() => go(page - 1)}>
                 <ChevronLeft size={20} aria-hidden />
               </Control>
               <label className="flex items-center gap-2 text-sm font-semibold tabular-nums">
-                <span className="sr-only">Nomor halaman</span>
+                <span className="sr-only">{t.viewer.pageNumber}</span>
                 <input
                   type="number"
                   min={1}
@@ -191,29 +193,29 @@ export function PdfViewer({ name, size, source, onClose }: Props) {
                 />
                 / {count}
               </label>
-              <Control
-                label="Halaman berikutnya"
-                disabled={page >= count}
-                onClick={() => go(page + 1)}
-              >
+              <Control label={t.viewer.next} disabled={page >= count} onClick={() => go(page + 1)}>
                 <ChevronRight size={20} aria-hidden />
               </Control>
             </div>
             <div className="flex items-center">
-              <Control label="Perkecil" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
+              <Control
+                label={t.viewer.zoomOut}
+                disabled={zoom === 0}
+                onClick={() => setZoom(zoom - 1)}
+              >
                 <ZoomOut size={20} aria-hidden />
               </Control>
               <span className="w-14 text-center text-sm font-semibold tabular-nums">
                 {Math.round((ZOOMS[zoom] ?? 1) * 100)}%
               </span>
               <Control
-                label="Perbesar"
+                label={t.viewer.zoomIn}
                 disabled={zoom === ZOOMS.length - 1}
                 onClick={() => setZoom(zoom + 1)}
               >
                 <ZoomIn size={20} aria-hidden />
               </Control>
-              <Control label="Paskan ke layar" disabled={zoom === 0} onClick={() => setZoom(0)}>
+              <Control label={t.viewer.fit} disabled={zoom === 0} onClick={() => setZoom(0)}>
                 <Maximize size={18} aria-hidden />
               </Control>
             </div>

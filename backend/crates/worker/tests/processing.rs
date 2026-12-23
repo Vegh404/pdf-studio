@@ -12,7 +12,8 @@ use image::{RgbImage, codecs::jpeg::JpegEncoder};
 use lopdf::{Document, Object, Stream, dictionary};
 use pdf_studio_core::{
     config::Config,
-    errors::AppError,
+    errors::{AppError, ErrorParams},
+    language::Language,
     models::{Job, JobFile},
     processing::options::ProcessOptions,
     repositories,
@@ -140,6 +141,7 @@ struct Lab {
     config: Config,
     processor: Processor,
     root: PathBuf,
+    language: Language,
 }
 
 impl Drop for Lab {
@@ -175,6 +177,7 @@ impl Lab {
             storage,
             config,
             root,
+            language: Language::Id,
         }
     }
 
@@ -203,7 +206,15 @@ impl Lab {
 
     async fn start(&self, job: &Job, options: Value) -> Result<Job, AppError> {
         let options: ProcessOptions = serde_json::from_value(options).unwrap();
-        jobs::start(&self.pool, &self.storage, &self.config, job.id, &options).await
+        jobs::start(
+            &self.pool,
+            &self.storage,
+            &self.config,
+            job.id,
+            &options,
+            self.language,
+        )
+        .await
     }
 
     /// Memproses sampai selesai dan mengembalikan hasil beserta isinya.
@@ -1025,4 +1036,90 @@ async fn cancelling_stops_libreoffice(pool: PgPool) {
     assert_eq!(outcome.unwrap(), Some(Outcome::Stopped));
     // Profilnya hanya bisa terhapus jika prosesnya benar-benar sudah mati.
     lab.assert_no_leftovers(&job);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn result_names_follow_the_language(pool: PgPool) {
+    let mut lab = Lab::new(pool, &[]).await;
+    lab.language = Language::En;
+    let pages = numbered("H", 3);
+    let repeated = json!([{"from": 1, "to": 2}, {"from": 1, "to": 2}]);
+    let cases = [
+        (
+            json!({"tool": "split", "by": {"mode": "ranges", "ranges": repeated}}),
+            vec![
+                "report-page-1-2.pdf",
+                "report-page-1-2 (2).pdf",
+                "report-split.zip",
+            ],
+        ),
+        (
+            json!({"tool": "split", "by": {"mode": "chunks", "size": 2}}),
+            vec![
+                "report-page-1-2.pdf",
+                "report-page-3.pdf",
+                "report-split.zip",
+            ],
+        ),
+        (
+            json!({"tool": "split", "by": {"mode": "extract", "ranges": [{"from": 2, "to": 2}]}}),
+            vec!["report-selected-pages.pdf"],
+        ),
+        (
+            json!({"tool": "organize", "pages": [{"page": 2, "rotate": 0}]}),
+            vec!["report-organized.pdf"],
+        ),
+        (
+            json!({"tool": "pdf-to-image", "format": "png", "dpi": 72,
+                   "ranges": [{"from": 1, "to": 2}]}),
+            vec![
+                "report-page-1.png",
+                "report-page-2.png",
+                "report-images.zip",
+            ],
+        ),
+    ];
+    for (options, expected) in cases {
+        let tool = options["tool"].as_str().unwrap();
+        let (job, _) = lab.job(tool, &[("report.pdf", &pages)]).await;
+        let names: Vec<_> = lab
+            .process(&job, options)
+            .await
+            .into_iter()
+            .map(|(file, _)| file.original_name)
+            .collect();
+        assert_eq!(names, expected);
+    }
+    let (job, ids) = lab
+        .job("merge", &[("a.pdf", &pages), ("b.pdf", &pages)])
+        .await;
+    let merged = lab
+        .process(&job, json!({"tool": "merge", "file_ids": ids}))
+        .await;
+    assert_eq!(merged[0].0.original_name, "merged.pdf");
+}
+
+/// Angka di pesan disimpan terpisah supaya pesannya bisa ditampilkan dalam bahasa lain.
+#[sqlx::test(migrations = "../../migrations")]
+async fn failures_keep_the_numbers_in_their_message(pool: PgPool) {
+    let lab = Lab::new(pool.clone(), &[]).await;
+    let good = numbered("H", 2);
+    let (job, ids) = lab
+        .job("merge", &[("a.pdf", &good), ("b.pdf", b"%PDF-1.7 rusak")])
+        .await;
+    let (code, _) = lab
+        .failure(&job, json!({"tool": "merge", "file_ids": ids}))
+        .await;
+    assert_eq!(code, "CORRUPT_FILE");
+    let mut connection = pool.acquire().await.unwrap();
+    let failed = repositories::jobs::lock(&mut connection, job.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        failed.error_params.unwrap().0,
+        ErrorParams {
+            file: Some(2),
+            limit: None
+        }
+    );
 }

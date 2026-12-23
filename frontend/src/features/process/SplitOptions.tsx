@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PageRange, SplitBy } from '../../lib/api';
+import { useText } from '../../lib/i18n';
 import { PageCanvas } from '../pdf/PageCanvas';
 import { Choice } from './Choice';
 import { chunkRanges, countPages, parseRanges, rangeLabel } from './pageRanges';
@@ -8,16 +9,7 @@ import { RunButton } from './RunButton';
 
 type Mode = SplitBy['mode'];
 
-const MODES: { value: Mode; title: string; detail: string }[] = [
-  { value: 'every_page', title: 'Setiap halaman', detail: 'Satu file untuk setiap halaman.' },
-  { value: 'ranges', title: 'Per rentang', detail: 'Setiap rentang menjadi satu file.' },
-  {
-    value: 'extract',
-    title: 'Ambil halaman tertentu',
-    detail: 'Halaman pilihan digabung menjadi satu file.',
-  },
-  { value: 'chunks', title: 'Per kelompok', detail: 'Bagi rata dengan jumlah halaman tetap.' },
-];
+const MODES: Mode[] = ['every_page', 'ranges', 'extract', 'chunks'];
 
 const PREVIEW_LIMIT = 24;
 
@@ -28,6 +20,7 @@ interface Plan {
 }
 
 export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
+  const t = useText();
   const [mode, setMode] = useState<Mode>('every_page');
   const [text, setText] = useState('');
   const [size, setSize] = useState('2');
@@ -36,15 +29,15 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
   const plan = (): Plan | string => {
     if (mode === 'every_page' || mode === 'chunks') {
       const each = mode === 'chunks' ? Number(size) : 1;
-      if (!Number.isInteger(each) || each < 1) return 'Isi jumlah halaman per file, minimal 1.';
+      if (!Number.isInteger(each) || each < 1) return t.split.sizeInvalid;
       const files = chunkRanges(pages, each).map((range) => [range]);
       if (files.length > limits.max_output_files) {
-        return `Pembagian ini menghasilkan ${files.length} file. Batasnya ${limits.max_output_files} file, jadi perbesar kelompoknya.`;
+        return t.split.tooMany(files.length, limits.max_output_files);
       }
       return { by: mode === 'chunks' ? { mode, size: each } : { mode }, files };
     }
     const { ranges, error } = parseRanges(text, pages);
-    if (error !== undefined) return error;
+    if (error !== undefined) return error(t);
     return { by: { mode, ranges }, files: mode === 'extract' ? [ranges] : ranges.map((r) => [r]) };
   };
 
@@ -57,16 +50,17 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
   return (
     <>
       <Choice
-        legend="Cara memisah"
+        legend={t.split.legend}
         name="cara-pisah"
         value={mode}
         options={MODES}
+        texts={t.split.modes}
         disabled={disabled}
         onChange={setMode}
       />
       {needsText && (
         <label className="mt-5 block font-semibold">
-          {mode === 'ranges' ? 'Rentang halaman' : 'Halaman yang diambil'}
+          {mode === 'ranges' ? t.split.rangesLabel : t.split.extractLabel}
           <input
             value={text}
             disabled={disabled}
@@ -80,7 +74,7 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
       )}
       {mode === 'chunks' && (
         <label className="mt-5 block font-semibold">
-          Halaman per file
+          {t.split.sizeLabel}
           <input
             type="number"
             min={1}
@@ -101,10 +95,8 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
         )}
         {ready && pdf && (
           <>
-            <p className="text-sm font-semibold">
-              {ready.files.length} file dari {pages} halaman
-            </p>
-            <ol className="mt-3 flex gap-3 overflow-x-auto pb-2" aria-label="Pratinjau hasil">
+            <p className="text-sm font-semibold">{t.split.summary(ready.files.length, pages)}</p>
+            <ol className="mt-3 flex gap-3 overflow-x-auto pb-2" aria-label={t.split.preview}>
               {ready.files.slice(0, PREVIEW_LIMIT).map((ranges, index) => (
                 <li
                   key={index}
@@ -115,21 +107,21 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
                     page={ranges[0]?.from ?? 1}
                     width={88}
                     height={100}
-                    label={`Halaman pertama file ${index + 1}`}
+                    label={t.split.firstPage(index + 1)}
                   />
                   <span
                     className="w-full truncate font-semibold"
                     title={ranges.map(rangeLabel).join(', ')}
                   >
-                    Hal. {ranges.map(rangeLabel).join(', ')}
+                    {t.split.pagesShort(ranges.map(rangeLabel).join(', '))}
                   </span>
-                  <span className="text-muted">{countPages(ranges)} halaman</span>
+                  <span className="text-muted">{t.common.pages(countPages(ranges))}</span>
                 </li>
               ))}
             </ol>
             {ready.files.length > PREVIEW_LIMIT && (
               <p className="mt-1 text-sm text-muted">
-                dan {ready.files.length - PREVIEW_LIMIT} file lainnya
+                {t.split.more(ready.files.length - PREVIEW_LIMIT)}
               </p>
             )}
           </>
@@ -139,7 +131,7 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
         disabled={disabled || !ready}
         onClick={() => ready && onRun({ tool: 'split', by: ready.by })}
       >
-        Pisahkan PDF
+        {t.split.run}
       </RunButton>
     </>
   );

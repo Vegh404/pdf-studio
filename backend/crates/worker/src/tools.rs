@@ -11,6 +11,7 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use pdf_studio_core::{
     errors::AppError,
     formats::FileFormat,
+    language::Language,
     processing::options::{
         CompressPreset, ImageFormat, MAX_OUTPUT_FILES, PagePick, PageRange, PageSize,
         ProcessOptions, SplitBy,
@@ -34,6 +35,7 @@ pub struct Work<'a> {
     pub storage: &'a JobStorage,
     pub run: Run<'a>,
     pub max_pages: u32,
+    pub language: Language,
 }
 
 struct Input {
@@ -150,7 +152,7 @@ impl Work<'_> {
         self.run.images_to_pdf(&paths, size, &path).await?;
         let name = match &files[..] {
             [(_, stem)] => format!("{stem}.pdf"),
-            _ => "gambar.pdf".into(),
+            _ => format!("{}.pdf", self.language.pick("gambar", "images")),
         };
         self.verified(vec![Part {
             path,
@@ -221,19 +223,24 @@ impl Work<'_> {
             .run
             .render_pages(&input.path, format, dpi, &pages)
             .await?;
+        let word = self.page_word();
         let mut outputs: Vec<_> = files
             .into_iter()
             .zip(&pages)
             .map(|(path, page)| Output {
                 path,
-                display_name: format!("{}-halaman-{page}.{extension}", input.stem),
+                display_name: format!("{}-{word}-{page}.{extension}", input.stem),
                 mime_type,
                 page_count: None,
                 is_archive: false,
             })
             .collect();
         if outputs.len() > 1 {
-            let name = format!("{}-gambar.zip", input.stem);
+            let name = format!(
+                "{}-{}.zip",
+                input.stem,
+                self.language.pick("gambar", "images")
+            );
             let archive = self.archive(&outputs, name).await?;
             outputs.push(archive);
         }
@@ -291,7 +298,7 @@ impl Work<'_> {
         self.run.assemble(&sources, &[], None, &path).await?;
         self.verified(vec![Part {
             path,
-            name: "gabungan.pdf".into(),
+            name: format!("{}.pdf", self.language.pick("gabungan", "merged")),
             pages: inputs.iter().map(|input| input.pages).sum(),
         }])
         .await
@@ -303,7 +310,7 @@ impl Work<'_> {
             SplitBy::EveryPage => self.split_evenly(input, 1).await?,
             SplitBy::Chunks { size } => self.split_evenly(input, (*size).min(input.pages)).await?,
             SplitBy::Ranges { ranges } => {
-                let mut names = Names::default();
+                let mut names = Names::new(self.page_word());
                 let mut parts = Vec::with_capacity(ranges.len());
                 for (index, range) in ranges.iter().enumerate() {
                     let path = self.run.scratch.path(&format!("rentang-{index}"));
@@ -322,7 +329,7 @@ impl Work<'_> {
                 self.pick(input, &labels.join(","), &path).await?;
                 vec![Part {
                     path,
-                    name: format!("{}-halaman-terpilih.pdf", input.stem),
+                    name: self.named(input, "halaman-terpilih", "selected-pages"),
                     pages: ranges.iter().map(|range| range.count()).sum(),
                 }]
             }
@@ -330,7 +337,14 @@ impl Work<'_> {
         let mut outputs = self.verified(parts).await?;
         if outputs.len() > 1 {
             let archive = self
-                .archive(&outputs, format!("{}-terpisah.zip", input.stem))
+                .archive(
+                    &outputs,
+                    format!(
+                        "{}-{}.zip",
+                        input.stem,
+                        self.language.pick("terpisah", "split")
+                    ),
+                )
                 .await?;
             outputs.push(archive);
         }
@@ -345,6 +359,7 @@ impl Work<'_> {
                 files.len()
             )));
         }
+        let word = self.page_word();
         let parts = files.into_iter().zip(0_u32..).map(|(path, index)| {
             let from = index * size + 1;
             let range = PageRange {
@@ -353,7 +368,7 @@ impl Work<'_> {
             };
             Part {
                 path,
-                name: format!("{}-halaman-{}.pdf", input.stem, range.label()),
+                name: format!("{}-{word}-{}.pdf", input.stem, range.label()),
                 pages: range.count(),
             }
         });
@@ -396,7 +411,7 @@ impl Work<'_> {
             .await?;
         self.verified(vec![Part {
             path,
-            name: format!("{}-diatur.pdf", input.stem),
+            name: self.named(input, "diatur", "organized"),
             pages: picks.len() as u32,
         }])
         .await
@@ -430,10 +445,18 @@ impl Work<'_> {
         }
         self.verified(vec![Part {
             path,
-            name: format!("{}-kompres.pdf", input.stem),
+            name: self.named(input, "kompres", "compressed"),
             pages: input.pages,
         }])
         .await
+    }
+
+    fn page_word(&self) -> &'static str {
+        self.language.pick("halaman", "page")
+    }
+
+    fn named(&self, input: &Input, id: &'static str, en: &'static str) -> String {
+        format!("{}-{}.pdf", input.stem, self.language.pick(id, en))
     }
 
     /// Satu-satunya jalan dari file engine ke hasil yang boleh didaftarkan.
@@ -500,15 +523,25 @@ fn stem(name: &str) -> String {
 }
 
 /// Rentang yang sama boleh diminta dua kali, tetapi nama di dalam ZIP harus berbeda.
-#[derive(Default)]
-struct Names(HashSet<String>);
+struct Names {
+    word: &'static str,
+    used: HashSet<String>,
+}
 
 impl Names {
+    fn new(word: &'static str) -> Self {
+        Self {
+            word,
+            used: HashSet::new(),
+        }
+    }
+
     fn unique(&mut self, stem: &str, label: &str) -> String {
-        let mut name = format!("{stem}-halaman-{label}.pdf");
+        let word = self.word;
+        let mut name = format!("{stem}-{word}-{label}.pdf");
         let mut copy = 2;
-        while !self.0.insert(name.clone()) {
-            name = format!("{stem}-halaman-{label} ({copy}).pdf");
+        while !self.used.insert(name.clone()) {
+            name = format!("{stem}-{word}-{label} ({copy}).pdf");
             copy += 1;
         }
         name

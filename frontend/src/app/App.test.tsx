@@ -8,8 +8,8 @@ const TOOLS = {
   tools: [
     {
       id: 'merge',
-      name: 'Gabung PDF',
-      description: 'Satukan.',
+      name: { id: 'Gabung PDF', en: 'Merge PDF' },
+      description: { id: 'Satukan.', en: 'Combine.' },
       category: 'organize',
       status: 'upload_only',
       accepts: ['pdf'],
@@ -17,8 +17,8 @@ const TOOLS = {
     },
     {
       id: 'docx-to-pdf',
-      name: 'Word ke PDF',
-      description: 'Ubah DOCX.',
+      name: { id: 'Word ke PDF', en: 'Word to PDF' },
+      description: { id: 'Ubah DOCX.', en: 'Convert DOCX.' },
       category: 'convert',
       status: 'coming_soon',
       accepts: ['docx'],
@@ -69,13 +69,13 @@ describe('halaman tools', () => {
   });
 
   it('menampilkan pesan API lalu pulih setelah dicoba lagi', async () => {
-    const error = { error: { code: 'SERVICE_UNAVAILABLE', message: 'Layanan sibuk.' } };
+    const error = { error: { code: 'SERVICE_UNAVAILABLE', message: 'Pesan server.' } };
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValueOnce(respond(error, 503)).mockResolvedValueOnce(respond(TOOLS)),
     );
     open('/tools');
-    expect(await screen.findByText('Layanan sibuk.')).toBeInTheDocument();
+    expect(await screen.findByText(/Layanan sedang tidak tersedia/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(await screen.findByText('Gabung PDF')).toBeInTheDocument();
   });
@@ -88,6 +88,23 @@ describe('halaman tools', () => {
 });
 
 describe('kerangka aplikasi', () => {
+  it('berganti bahasa tanpa memuat ulang dan mengingat pilihannya', async () => {
+    const error = { error: { code: 'SERVICE_UNAVAILABLE', message: 'Pesan server.' } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(respond(error, 503)).mockResolvedValueOnce(respond(TOOLS)),
+    );
+    open('/tools');
+    expect(await screen.findByText(/Layanan sedang tidak tersedia/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(screen.getByText(/The service is not available/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Merge PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem('pdf-studio-language')).toBe('en');
+  });
+
   it('menyimpan pilihan tema', () => {
     open('/');
     fireEvent.click(screen.getByRole('button', { name: 'Gunakan tema gelap' }));

@@ -1,6 +1,7 @@
 import { Copy, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { SortableArea, SortableItem } from '../../components/Sortable';
+import { useText } from '../../lib/i18n';
 import { PageCanvas } from '../pdf/PageCanvas';
 import type { PdfDocument } from '../pdf/pdf';
 import type { OptionsProps } from './ProcessPanel';
@@ -45,6 +46,7 @@ export function OrganizeOptions(props: OptionsProps) {
 }
 
 function Board({ pdf, limits, disabled, onRun }: OptionsProps & { pdf: PdfDocument }) {
+  const t = useText();
   const [sheets, setSheets] = useState(() => original(pdf.numPages));
   const copies = useRef(0);
   const changed =
@@ -81,13 +83,13 @@ function Board({ pdf, limits, disabled, onRun }: OptionsProps & { pdf: PdfDocume
     <>
       <div className="flex flex-wrap items-center gap-x-5">
         <h2 className="mr-auto font-bold">
-          {sheets.length} halaman
+          {t.common.pages(sheets.length)}
           {sheets.length !== pdf.numPages && (
-            <span className="font-normal text-muted"> dari {pdf.numPages}</span>
+            <span className="font-normal text-muted">{t.organize.from(pdf.numPages)}</span>
           )}
         </h2>
         <button type="button" disabled={disabled} onClick={() => turn(90)} className={textButton}>
-          Putar semua
+          {t.organize.rotateAll}
         </button>
         <button
           type="button"
@@ -95,19 +97,19 @@ function Board({ pdf, limits, disabled, onRun }: OptionsProps & { pdf: PdfDocume
           onClick={() => setSheets(original(pdf.numPages))}
           className={textButton}
         >
-          Kembalikan semula
+          {t.organize.restore}
         </button>
       </div>
       <SortableArea ids={sheets.map(({ id }) => id)} onMove={move}>
         <ol
-          aria-label="Susunan halaman"
+          aria-label={t.organize.order}
           className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
         >
           {sheets.map((sheet, index) => (
             <SortableItem
               key={sheet.id}
               id={sheet.id}
-              label={`halaman ${sheet.page} di urutan ${index + 1}`}
+              label={t.organize.item(sheet.page, index + 1)}
               disabled={disabled}
               className="rounded-xl border border-line p-2"
             >
@@ -115,7 +117,9 @@ function Board({ pdf, limits, disabled, onRun }: OptionsProps & { pdf: PdfDocume
                 <>
                   <div className="flex items-center justify-between">
                     {handle}
-                    <span className="ml-auto pr-2 text-sm font-semibold">Hal. {sheet.page}</span>
+                    <span className="ml-auto pr-2 text-sm font-semibold">
+                      {t.organize.pageShort(sheet.page)}
+                    </span>
                   </div>
                   <div className="grid place-items-center py-1">
                     <PageCanvas
@@ -124,33 +128,33 @@ function Board({ pdf, limits, disabled, onRun }: OptionsProps & { pdf: PdfDocume
                       rotate={sheet.rotate}
                       width={124}
                       height={140}
-                      label={`Halaman ${sheet.page}, diputar ${sheet.rotate} derajat`}
+                      label={t.organize.rotated(sheet.page, sheet.rotate)}
                     />
                   </div>
                   <div className="flex justify-between">
                     <Action
-                      label={`Putar halaman ${sheet.page} ke kiri`}
+                      label={t.organize.rotateLeft(sheet.page)}
                       disabled={disabled}
                       onClick={() => turn(270, sheet.id)}
                     >
                       <RotateCcw size={17} aria-hidden />
                     </Action>
                     <Action
-                      label={`Putar halaman ${sheet.page} ke kanan`}
+                      label={t.organize.rotateRight(sheet.page)}
                       disabled={disabled}
                       onClick={() => turn(90, sheet.id)}
                     >
                       <RotateCw size={17} aria-hidden />
                     </Action>
                     <Action
-                      label={`Gandakan halaman ${sheet.page}`}
+                      label={t.organize.duplicate(sheet.page)}
                       disabled={disabled || full}
                       onClick={() => duplicate(index)}
                     >
                       <Copy size={17} aria-hidden />
                     </Action>
                     <Action
-                      label={`Hapus halaman ${sheet.page}`}
+                      label={t.organize.remove(sheet.page)}
                       disabled={disabled || sheets.length === 1}
                       onClick={() => setSheets(sheets.filter(({ id }) => id !== sheet.id))}
                     >
@@ -169,7 +173,7 @@ function Board({ pdf, limits, disabled, onRun }: OptionsProps & { pdf: PdfDocume
           onRun({ tool: 'organize', pages: sheets.map(({ page, rotate }) => ({ page, rotate })) })
         }
       >
-        Simpan susunan
+        {t.organize.run}
       </RunButton>
     </>
   );

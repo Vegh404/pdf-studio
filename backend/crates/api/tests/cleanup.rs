@@ -47,9 +47,15 @@ async fn job_with_file(app: &TestApp) -> Client {
 async fn enqueue(app: &TestApp, client: &Client) {
     let mut tx = app.state.pool.begin().await.unwrap();
     jobs::lock(&mut tx, id_of(client)).await.unwrap();
-    task_repo::enqueue(&mut tx, id_of(client), "process", &serde_json::json!({}))
-        .await
-        .unwrap();
+    task_repo::enqueue(
+        &mut tx,
+        id_of(client),
+        "process",
+        &serde_json::json!({}),
+        pdf_studio_core::language::Language::Id,
+    )
+    .await
+    .unwrap();
     tx.commit().await.unwrap();
 }
 
