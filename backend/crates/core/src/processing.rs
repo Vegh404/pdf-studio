@@ -1,137 +1,162 @@
 //! Katalog tool. Sebuah tool baru boleh `Available` setelah pemrosesnya nyata dan teruji.
 
+pub mod options;
+
 use crate::{
     formats::FileFormat::{self, Docx, Jpeg, Pdf, Png, Pptx, Xlsx},
     models::{
         Tool,
         ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize},
-        ToolStatus,
+        ToolStatus::{self, Available, UploadOnly},
     },
 };
 
-const fn upload_only(
+const fn tool(
     id: &'static str,
     name: &'static str,
     description: &'static str,
     category: ToolCategory,
     accepts: &'static [FileFormat],
     multiple: bool,
+    status: ToolStatus,
 ) -> Tool {
     Tool {
         id,
         name,
         description,
         category,
-        status: ToolStatus::UploadOnly,
+        status,
         accepts,
         multiple,
     }
 }
 
 pub static TOOLS: &[Tool] = &[
-    upload_only(
+    tool(
         "merge",
         "Gabung PDF",
         "Satukan beberapa PDF dengan urutan pilihan Anda.",
         Organize,
         &[Pdf],
         true,
+        Available,
     ),
-    upload_only(
+    tool(
         "split",
         "Pisah PDF",
         "Ambil halaman atau rentang menjadi file sendiri.",
         Organize,
         &[Pdf],
         false,
+        Available,
     ),
-    upload_only(
+    tool(
+        "organize",
+        "Atur Halaman",
+        "Putar, hapus, urutkan, atau gandakan halaman.",
+        Organize,
+        &[Pdf],
+        false,
+        Available,
+    ),
+    tool(
         "compress",
         "Kompres PDF",
         "Perkecil ukuran file dan lihat selisihnya.",
         Optimize,
         &[Pdf],
         false,
+        Available,
     ),
-    upload_only(
+    tool(
         "docx-to-pdf",
         "Word ke PDF",
         "Ubah dokumen DOCX menjadi PDF.",
         Convert,
         &[Docx],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "xlsx-to-pdf",
         "Excel ke PDF",
         "Ubah lembar kerja XLSX menjadi PDF.",
         Convert,
         &[Xlsx],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "pptx-to-pdf",
         "PowerPoint ke PDF",
         "Ubah presentasi PPTX menjadi PDF.",
         Convert,
         &[Pptx],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "pdf-to-docx",
         "PDF ke Word",
         "Susun ulang teks menjadi dokumen editable.",
         Convert,
         &[Pdf],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "pdf-to-xlsx",
         "PDF ke Excel",
         "Deteksi tabel menjadi baris dan kolom.",
         Convert,
         &[Pdf],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "pdf-to-pptx",
         "PDF ke PowerPoint",
         "Susun ulang halaman menjadi slide.",
         Convert,
         &[Pdf],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "image-to-pdf",
         "Gambar ke PDF",
         "Jadikan JPG dan PNG satu file PDF.",
         Convert,
         &[Jpeg, Png],
         true,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "pdf-to-image",
         "PDF ke Gambar",
         "Ekspor halaman menjadi JPG atau PNG.",
         Convert,
         &[Pdf],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "edit",
         "Edit PDF",
         "Tambah teks, gambar, sorotan, dan tanda tangan.",
         Edit,
         &[Pdf],
         false,
+        UploadOnly,
     ),
-    upload_only(
+    tool(
         "ocr",
         "OCR",
         "Kenali teks pada dokumen hasil scan.",
         Ocr,
         &[Pdf, Jpeg, Png],
         false,
+        UploadOnly,
     ),
 ];
 

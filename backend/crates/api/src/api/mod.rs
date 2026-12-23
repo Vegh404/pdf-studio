@@ -18,6 +18,8 @@ use crate::AppState;
 /// Ruang untuk header multipart di atas batas ukuran file.
 const MULTIPART_OVERHEAD: u64 = 64 * 1024;
 const JSON_BODY_LIMIT: usize = 16 * 1024;
+/// Cukup untuk menyebut setiap halaman dokumen satu per satu.
+const OPTIONS_BODY_LIMIT: usize = 1024 * 1024;
 
 #[derive(OpenApi)]
 #[openapi(
@@ -29,6 +31,7 @@ const JSON_BODY_LIMIT: usize = 16 * 1024;
         health::live,
         health::ready,
         health::cleanup,
+        health::processing,
         tools::list,
         jobs::create,
         jobs::show,
@@ -36,6 +39,7 @@ const JSON_BODY_LIMIT: usize = 16 * 1024;
         jobs::list_files,
         jobs::upload,
         jobs::remove_file,
+        jobs::process,
         jobs::download
     ),
     components(schemas(crate::errors::ErrorResponse))
@@ -53,6 +57,7 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route("/health", get(health::live))
         .route("/health/ready", get(health::ready))
         .route("/health/cleanup", get(health::cleanup))
+        .route("/health/processing", get(health::processing))
         .route("/tools", get(tools::list))
         .route("/openapi.json", get(openapi))
         .route("/jobs", post(jobs::create))
@@ -63,5 +68,9 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route(
             "/jobs/{job_id}/files",
             get(jobs::list_files).post(jobs::upload).layer(upload_limit),
+        )
+        .route(
+            "/jobs/{job_id}/process",
+            post(jobs::process).layer(DefaultBodyLimit::max(OPTIONS_BODY_LIMIT)),
         )
 }

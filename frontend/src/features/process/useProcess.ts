@@ -1,0 +1,35 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getJob, startProcess, type JobDetail, type ProcessOptions } from '../../lib/api';
+
+const isBusy = (status: string | undefined) => status === 'queued' || status === 'processing';
+
+/** Memulai proses dan memantau hasilnya. Pulih sendiri setelah halaman dimuat ulang. */
+export function useProcess(jobId: string | null) {
+  const client = useQueryClient();
+  const key = ['job', jobId];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => getJob(jobId ?? ''),
+    enabled: jobId !== null,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: ({ state }) => (isBusy(state.data?.job.status) ? 1000 : false),
+  });
+  const mutation = useMutation({
+    mutationFn: async (options: ProcessOptions) => {
+      await client.cancelQueries({ queryKey: key });
+      return startProcess(jobId ?? '', options);
+    },
+    onSuccess: (job) => client.setQueryData<JobDetail>(key, { job, files: [] }),
+  });
+
+  const job = query.data?.job;
+  return {
+    busy: mutation.isPending || isBusy(job?.status),
+    queued: job?.status === 'queued',
+    error: mutation.error?.message ?? (job?.status === 'failed' ? job.error?.message : undefined),
+    results: job?.status === 'completed' ? (query.data?.files ?? []) : [],
+    start: (options: ProcessOptions) => mutation.mutate(options),
+  };
+}

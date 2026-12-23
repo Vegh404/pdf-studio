@@ -14,23 +14,36 @@ pub struct TaskRow {
     pub job_id: Uuid,
     pub kind: String,
     pub tool_type: String,
+    pub options: serde_json::Value,
     pub attempt: i32,
     pub deadline: DateTime<Utc>,
     pub server_time: DateTime<Utc>,
 }
 
 /// Pemanggil sudah mengunci job dan memastikan job masih aktif.
-pub async fn enqueue(tx: &mut PgConnection, job_id: Uuid, kind: &str) -> Result<Uuid, AppError> {
-    let id =
-        sqlx::query_scalar("INSERT INTO job_tasks (job_id, kind) VALUES ($1, $2) RETURNING id")
-            .bind(job_id)
-            .bind(kind)
-            .fetch_one(&mut *tx)
-            .await?;
-    sqlx::query("UPDATE processing_jobs SET status = 'queued' WHERE id = $1")
-        .bind(job_id)
-        .execute(tx)
-        .await?;
+pub async fn enqueue(
+    tx: &mut PgConnection,
+    job_id: Uuid,
+    kind: &str,
+    options: &serde_json::Value,
+) -> Result<Uuid, AppError> {
+    let id = sqlx::query_scalar(
+        "INSERT INTO job_tasks (job_id, kind, options) VALUES ($1, $2, $3) RETURNING id",
+    )
+    .bind(job_id)
+    .bind(kind)
+    .bind(options)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query(
+        "UPDATE processing_jobs
+         SET status = 'queued', outcome = NULL, completed_at = NULL,
+             error_code = NULL, error_message = NULL
+         WHERE id = $1",
+    )
+    .bind(job_id)
+    .execute(tx)
+    .await?;
     Ok(id)
 }
 
@@ -42,7 +55,7 @@ pub async fn claim(
 ) -> Result<Option<TaskRow>, AppError> {
     let mut tx = pool.begin().await?;
     let row: Option<TaskRow> = sqlx::query_as(
-        "SELECT t.id, t.job_id, t.kind, j.tool_type, t.attempt + 1 AS attempt,
+        "SELECT t.id, t.job_id, t.kind, j.tool_type, t.options, t.attempt + 1 AS attempt,
                 j.expires_at AS deadline, clock_timestamp() AS server_time
          FROM job_tasks t JOIN processing_jobs j ON j.id = t.job_id
          WHERE (t.status = 'queued' OR (t.status = 'running' AND t.lease_until <= now()))
@@ -129,6 +142,8 @@ pub struct NewOutput<'a> {
     pub mime_type: &'a str,
     pub size_bytes: i64,
     pub sort_order: i32,
+    pub page_count: Option<i32>,
+    pub role: &'static str,
 }
 
 /// Expiry selalu disalin dari job, tidak pernah dihitung ulang.
@@ -139,8 +154,8 @@ pub async fn insert_output(
 ) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO job_files (job_id, original_name, internal_name, relative_path, mime_type,
-                                size_bytes, sort_order, file_role, status, expires_at)
-         SELECT id, $2, $3, $4, $5, $6, $7, 'output', 'ready', expires_at
+                                size_bytes, sort_order, page_count, file_role, status, expires_at)
+         SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, 'ready', expires_at
          FROM processing_jobs WHERE id = $1",
     )
     .bind(job_id)
@@ -150,6 +165,8 @@ pub async fn insert_output(
     .bind(output.mime_type)
     .bind(output.size_bytes)
     .bind(output.sort_order)
+    .bind(output.page_count)
+    .bind(output.role)
     .execute(tx)
     .await?;
     Ok(())

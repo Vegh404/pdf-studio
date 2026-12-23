@@ -29,6 +29,7 @@ services:
       STORAGE_ROOT: /data/jobs
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
       MAX_FILES_PER_JOB: ${MAX_FILES_PER_JOB:-20}
+      MAX_PAGES_PER_JOB: ${MAX_PAGES_PER_JOB:-2000}
       RETENTION_MINUTES: ${RETENTION_MINUTES:-30}
       CLEANUP_INTERVAL_SECS: ${CLEANUP_INTERVAL_SECS:-60}
       CORS_ALLOWED_ORIGINS: http://localhost:5173
@@ -72,6 +73,36 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "/cache/target/debug/pdf-studio-cleanup", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+
+  processing-worker:
+    build:
+      context: .
+      dockerfile: deploy/dev/api.Dockerfile
+    command: ["cargo", "run", "--locked", "-p", "pdf-studio-worker"]
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgres://pdf_studio:${POSTGRES_PASSWORD}@postgres:5432/pdf_studio
+      STORAGE_ROOT: /data/jobs
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      PROCESS_TIMEOUT_SECS: ${PROCESS_TIMEOUT_SECS:-120}
+      MAX_PAGES_PER_JOB: ${MAX_PAGES_PER_JOB:-2000}
+      LOG_FORMAT: pretty
+    volumes:
+      - ./backend:/app/backend:ro
+      - cargo_cache:/cache
+      - job_data:/data/jobs
+    # Dokumen berbahaya tidak boleh menghabiskan memori seluruh server.
+    mem_limit: 4g
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/cache/target/debug/pdf-studio-worker", "healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3

@@ -1,7 +1,8 @@
 use axum::{Json, extract::State, http::StatusCode};
 use pdf_studio_core::{
     cleanup::worker::{self, CleanupHealth},
-    services,
+    repositories, services,
+    workers::PROCESSING_WORKER,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -99,4 +100,38 @@ pub async fn cleanup(State(state): State<AppState>) -> (StatusCode, Json<Cleanup
         _ => StatusCode::SERVICE_UNAVAILABLE,
     };
     (code, Json(Cleanup { status }))
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Processing {
+    pub status: CheckStatus,
+}
+
+/// Ada worker yang siap memproses dokumen.
+#[utoipa::path(
+    get,
+    path = "/api/health/processing",
+    responses((status = 200, body = Processing), (status = 503, body = Processing))
+)]
+pub async fn processing(State(state): State<AppState>) -> (StatusCode, Json<Processing>) {
+    let within = std::time::Duration::from_secs(60);
+    match repositories::worker_alive(&state.pool, PROCESSING_WORKER, within).await {
+        Ok(true) => (
+            StatusCode::OK,
+            Json(Processing {
+                status: CheckStatus::Up,
+            }),
+        ),
+        result => {
+            if let Err(error) = result {
+                tracing::warn!(detail = %error, "processing health check failed");
+            }
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(Processing {
+                    status: CheckStatus::Down,
+                }),
+            )
+        }
+    }
 }

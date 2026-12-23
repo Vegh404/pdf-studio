@@ -43,6 +43,8 @@ pub struct Job {
     pub id: Uuid,
     pub tool_type: String,
     pub status: String,
+    pub error_code: Option<String>,
+    pub error_message: Option<String>,
     pub created_at: DateTime<Utc>,
     /// Kosong sampai upload pertama diterima.
     pub expires_at: Option<DateTime<Utc>>,
@@ -53,9 +55,12 @@ pub struct Job {
 }
 
 impl Job {
-    /// Input hanya boleh berubah sebelum pemrosesan dimulai.
+    /// Input tidak boleh berubah selama dokumen antre atau diproses.
     pub fn accepts_changes(&self) -> bool {
-        matches!(self.status.as_str(), "created" | "uploading")
+        matches!(
+            self.status.as_str(),
+            "created" | "uploading" | "completed" | "failed"
+        )
     }
 }
 
@@ -68,6 +73,8 @@ pub struct JobFile {
     pub relative_path: String,
     pub mime_type: String,
     pub size_bytes: i64,
+    /// Diisi setelah dokumen diperiksa worker.
+    pub page_count: Option<i32>,
     #[serde(rename = "role")]
     pub file_role: String,
     pub created_at: DateTime<Utc>,

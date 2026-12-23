@@ -148,6 +148,15 @@ impl TestApp {
         self.send(request).await
     }
 
+    pub async fn process(&self, client: &Client, options: &Value) -> Reply {
+        let request = Request::post(format!("/api/jobs/{}/process", client.id))
+            .header(header::AUTHORIZATION, format!("Bearer {}", client.token))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(options.to_string()))
+            .unwrap();
+        self.send(request).await
+    }
+
     pub async fn upload(&self, client: &Client, name: &str, mime: &str, content: &[u8]) -> Reply {
         let mut body = format!(
             "--batas\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\

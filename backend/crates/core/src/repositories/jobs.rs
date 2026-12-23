@@ -15,7 +15,7 @@ pub async fn insert(
 ) -> Result<Job, AppError> {
     Ok(sqlx::query_as(
         "INSERT INTO processing_jobs (id, access_token_hash, tool_type) VALUES ($1, $2, $3)
-         RETURNING id, tool_type, status, created_at, expires_at,
+         RETURNING id, tool_type, status, error_code, error_message, created_at, expires_at,
                    abandon_at AS deadline, clock_timestamp() AS server_time",
     )
     .bind(id)
@@ -31,7 +31,7 @@ pub async fn find_by_token(
     token_hash: &[u8],
 ) -> Result<Option<Job>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT id, tool_type, status, created_at, expires_at,
+        "SELECT id, tool_type, status, error_code, error_message, created_at, expires_at,
                 COALESCE(expires_at, abandon_at) AS deadline, clock_timestamp() AS server_time
          FROM processing_jobs WHERE id = $1 AND access_token_hash = $2",
     )
@@ -49,7 +49,7 @@ pub async fn lock(tx: &mut PgConnection, id: Uuid) -> Result<Job, AppError> {
         .execute(&mut *tx)
         .await?;
     sqlx::query_as(
-        "SELECT id, tool_type, status, created_at, expires_at,
+        "SELECT id, tool_type, status, error_code, error_message, created_at, expires_at,
                 COALESCE(expires_at, abandon_at) AS deadline, clock_timestamp() AS server_time
          FROM processing_jobs WHERE id = $1",
     )
@@ -71,7 +71,7 @@ pub async fn mark_uploading(
              expires_at = COALESCE(expires_at, now() + make_interval(mins => $2)),
              status = 'uploading'
          WHERE id = $1
-         RETURNING id, tool_type, status, created_at, expires_at,
+         RETURNING id, tool_type, status, error_code, error_message, created_at, expires_at,
                    expires_at AS deadline, clock_timestamp() AS server_time",
     )
     .bind(id)
@@ -121,7 +121,8 @@ pub async fn insert_input(
                 (SELECT COALESCE(max(sort_order) + 1, 0) FROM job_files WHERE job_id = $1),
                 'input', expires_at
          FROM processing_jobs WHERE id = $1
-         RETURNING id, original_name, relative_path, mime_type, size_bytes, file_role, created_at",
+         RETURNING id, original_name, relative_path, mime_type, size_bytes, page_count, file_role,
+                created_at",
     )
     .bind(job_id)
     .bind(file.original_name)
@@ -136,7 +137,8 @@ pub async fn insert_input(
 /// Hanya file yang boleh dilihat pengguna; file kerja internal tidak termasuk.
 pub async fn list_files(pool: &PgPool, job_id: Uuid) -> Result<Vec<JobFile>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT id, original_name, relative_path, mime_type, size_bytes, file_role, created_at
+        "SELECT id, original_name, relative_path, mime_type, size_bytes, page_count, file_role,
+                created_at
          FROM job_files
          WHERE job_id = $1 AND file_role IN ('input', 'output', 'archive')
            AND status IN ('received', 'ready')
@@ -153,7 +155,8 @@ pub async fn find_file(
     file_id: Uuid,
 ) -> Result<Option<JobFile>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT id, original_name, relative_path, mime_type, size_bytes, file_role, created_at
+        "SELECT id, original_name, relative_path, mime_type, size_bytes, page_count, file_role,
+                created_at
          FROM job_files
          WHERE job_id = $1 AND id = $2 AND file_role IN ('input', 'output', 'archive')
            AND status IN ('received', 'ready')",
@@ -161,6 +164,54 @@ pub async fn find_file(
     .bind(job_id)
     .bind(file_id)
     .fetch_optional(pool)
+    .await?)
+}
+
+pub async fn inputs(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<JobFile>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT id, original_name, relative_path, mime_type, size_bytes, page_count, file_role,
+                created_at
+         FROM job_files WHERE job_id = $1 AND file_role = 'input' ORDER BY sort_order",
+    )
+    .bind(job_id)
+    .fetch_all(tx)
+    .await?)
+}
+
+/// `order` berisi semua file input dalam urutan baru.
+pub async fn reorder_inputs(
+    tx: &mut PgConnection,
+    job_id: Uuid,
+    order: &[Uuid],
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE job_files f SET sort_order = o.position
+         FROM unnest($2::uuid[]) WITH ORDINALITY AS o (id, position)
+         WHERE f.job_id = $1 AND f.id = o.id AND f.file_role = 'input'",
+    )
+    .bind(job_id)
+    .bind(order)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_page_count(pool: &PgPool, file_id: Uuid, pages: u32) -> Result<(), AppError> {
+    sqlx::query("UPDATE job_files SET page_count = $2 WHERE id = $1")
+        .bind(file_id)
+        .bind(pages as i32)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Menghapus catatan hasil proses sebelumnya dan mengembalikan path filenya.
+pub async fn delete_results(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "DELETE FROM job_files WHERE job_id = $1 AND file_role <> 'input' RETURNING relative_path",
+    )
+    .bind(job_id)
+    .fetch_all(tx)
     .await?)
 }
 

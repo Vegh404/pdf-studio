@@ -83,14 +83,15 @@ async fn tools_and_openapi_are_served(pool: PgPool) {
     let app = TestApp::new(pool, &[]).await;
     let body = get(&app, "/api/tools").await.json();
     assert_eq!(body["limits"]["retention_minutes"], 30);
-    // Belum ada pemroses, jadi tidak boleh ada tool yang mengaku tersedia.
-    assert!(
-        body["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|t| t["status"] == "upload_only")
-    );
+    // Hanya tool yang pemrosesnya nyata dan teruji yang boleh mengaku tersedia.
+    let available: Vec<_> = body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["status"] == "available")
+        .map(|t| t["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(available, ["merge", "split", "organize", "compress"]);
     let doc = get(&app, "/api/openapi.json").await.json();
     assert!(doc["paths"]["/api/jobs/{job_id}/download/{file_id}"].is_object());
 }

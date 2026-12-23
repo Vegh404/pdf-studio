@@ -30,6 +30,32 @@ pub enum AppError {
     FileMismatch,
     #[error("corrupt file")]
     CorruptFile,
+    #[error("invalid options: {0}")]
+    InvalidOptions(&'static str),
+    #[error("not enough files")]
+    NotEnoughFiles { min: u32 },
+    #[error("document is password protected")]
+    PasswordProtected,
+    #[error("too many pages")]
+    TooManyPages { max: u32 },
+    #[error("page out of range")]
+    PageOutOfRange { pages: u32 },
+    #[error("too many output files")]
+    TooManyOutputs { max: u32 },
+    #[error("output too large")]
+    OutputTooLarge,
+    #[error("result is not smaller than the input")]
+    NotSmaller,
+    #[error("processing timed out")]
+    ProcessingTimeout,
+    #[error("processing failed: {0}")]
+    ProcessingFailed(String),
+    /// Masalah pada salah satu dari beberapa file; `position` dimulai dari 1.
+    #[error("input {position}: {source}")]
+    InFile {
+        position: usize,
+        source: Box<AppError>,
+    },
     #[error("upload timed out")]
     UploadTimeout,
     #[error("too many concurrent uploads")]
@@ -56,6 +82,17 @@ impl AppError {
             Self::UnsupportedFile => "UNSUPPORTED_FILE",
             Self::FileMismatch => "FILE_MISMATCH",
             Self::CorruptFile => "CORRUPT_FILE",
+            Self::InvalidOptions(_) => "INVALID_OPTIONS",
+            Self::NotEnoughFiles { .. } => "NOT_ENOUGH_FILES",
+            Self::PasswordProtected => "PASSWORD_PROTECTED",
+            Self::TooManyPages { .. } => "TOO_MANY_PAGES",
+            Self::PageOutOfRange { .. } => "PAGE_OUT_OF_RANGE",
+            Self::TooManyOutputs { .. } => "TOO_MANY_OUTPUTS",
+            Self::OutputTooLarge => "OUTPUT_TOO_LARGE",
+            Self::NotSmaller => "NOT_SMALLER",
+            Self::ProcessingTimeout => "PROCESSING_TIMEOUT",
+            Self::ProcessingFailed(_) => "PROCESSING_FAILED",
+            Self::InFile { source, .. } => source.code(),
             Self::UploadTimeout => "UPLOAD_TIMEOUT",
             Self::Busy => "SERVER_BUSY",
             Self::Unavailable(_) => "SERVICE_UNAVAILABLE",
@@ -74,7 +111,7 @@ impl AppError {
                 "Masa simpan file sudah habis. Unggah ulang untuk memulai lagi.".into()
             }
             Self::JobCancelled => "Pekerjaan ini sudah dibatalkan.".into(),
-            Self::JobLocked => "Daftar file tidak dapat diubah lagi pada tahap ini.".into(),
+            Self::JobLocked => "Dokumen sedang diproses. Tunggu sampai selesai.".into(),
             Self::FileTooLarge { max_bytes } => {
                 format!("Ukuran file melebihi batas {} MB.", megabytes(max_bytes))
             }
@@ -89,6 +126,34 @@ impl AppError {
             Self::UnsupportedFile => "Jenis file ini tidak didukung oleh tool ini.".into(),
             Self::FileMismatch => "Isi file tidak sesuai dengan jenis atau ekstensinya.".into(),
             Self::CorruptFile => "File rusak atau strukturnya tidak dapat dibaca.".into(),
+            Self::InvalidOptions(message) => (*message).into(),
+            Self::NotEnoughFiles { min } => format!("Unggah minimal {min} file dulu."),
+            Self::PasswordProtected => {
+                "PDF ini terkunci password atau dibatasi pemiliknya. Buka kuncinya dulu, lalu \
+                 unggah lagi."
+                    .into()
+            }
+            Self::TooManyPages { max } => {
+                format!("Jumlah halaman melebihi batas {max} halaman per proses.")
+            }
+            Self::PageOutOfRange { pages } => {
+                format!("Dokumen ini hanya punya {pages} halaman. Periksa lagi rentangnya.")
+            }
+            Self::TooManyOutputs { max } => {
+                format!("Pembagian ini menghasilkan lebih dari {max} file. Perbesar kelompoknya.")
+            }
+            Self::OutputTooLarge => "Ukuran hasil melebihi batas server.".into(),
+            Self::NotSmaller => {
+                "File ini tidak bisa diperkecil lagi dengan preset ini. File asli tidak berubah."
+                    .into()
+            }
+            Self::ProcessingTimeout => {
+                "Dokumen ini terlalu lama diproses. Coba dengan file yang lebih kecil.".into()
+            }
+            Self::ProcessingFailed(_) => "Dokumen ini tidak berhasil diproses.".into(),
+            Self::InFile { position, source } => {
+                format!("File ke-{position}: {}", source.public_message())
+            }
             Self::UploadTimeout => "Unggahan terlalu lama. Periksa koneksi lalu coba lagi.".into(),
             Self::Busy => "Server sedang sibuk. Coba lagi sebentar lagi.".into(),
             Self::Unavailable(_) => {

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,9 @@ vi.mock('../../lib/api', async (original) => ({
   uploadFile: vi.fn(),
 }));
 
+// PDF.js membutuhkan kanvas dan web worker yang tidak ada di jsdom.
+vi.mock('../pdf/usePdf', () => ({ usePdf: () => ({ document: null, error: null }) }));
+
 const TOOL: api.Tool = {
   id: 'merge',
   name: 'Gabung PDF',
@@ -27,6 +31,8 @@ const LIMITS: api.Limits = {
   max_files_per_job: 2,
   max_job_bytes: 4096,
   retention_minutes: 30,
+  max_pages_per_job: 2000,
+  max_output_files: 500,
 };
 // Jam server sengaja berbeda jauh dari jam perangkat.
 const JOB: api.Job = {
@@ -35,6 +41,7 @@ const JOB: api.Job = {
   status: 'uploading',
   server_time: '2020-01-01T00:00:00Z',
   expires_at: '2020-01-01T00:30:00Z',
+  error: null,
 };
 
 const pdf = (name: string, size = 10) => new File(['x'.repeat(size)], name);
@@ -43,7 +50,9 @@ const choose = (...files: File[]) =>
 const open = () =>
   render(
     <StrictMode>
-      <UploadPanel tool={TOOL} limits={LIMITS} />
+      <QueryClientProvider client={new QueryClient()}>
+        <UploadPanel tool={TOOL} limits={LIMITS} />
+      </QueryClientProvider>
     </StrictMode>,
   );
 
@@ -51,11 +60,18 @@ beforeEach(() => {
   vi.resetAllMocks();
   sessionStorage.clear();
   vi.mocked(api.createJob).mockResolvedValue({ ...JOB, status: 'created', expires_at: null });
+  vi.mocked(api.getJob).mockResolvedValue({ job: JOB, files: [] });
   vi.mocked(api.cancelJob).mockResolvedValue(undefined);
   vi.mocked(api.deleteFile).mockResolvedValue(undefined);
   vi.mocked(api.uploadFile).mockImplementation(async (_, file) => ({
     job: JOB,
-    file: { id: `id-${file.name}`, name: file.name, size_bytes: file.size, role: 'input' },
+    file: {
+      id: `id-${file.name}`,
+      name: file.name,
+      size_bytes: file.size,
+      page_count: null,
+      role: 'input',
+    },
   }));
 });
 
@@ -126,7 +142,7 @@ describe('panel unggah', () => {
     sessionStorage.setItem('pdf-studio-job-merge', 'job-1');
     vi.mocked(api.getJob).mockResolvedValue({
       job: JOB,
-      files: [{ id: 'f1', name: 'lama.pdf', size_bytes: 5, role: 'input' }],
+      files: [{ id: 'f1', name: 'lama.pdf', size_bytes: 5, page_count: null, role: 'input' }],
     });
     open();
     expect(await screen.findByText('lama.pdf')).toBeInTheDocument();

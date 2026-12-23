@@ -4,4 +4,4 @@ $tools = if ($env:PDF_STUDIO_TOOLS) { $env:PDF_STUDIO_TOOLS } else { 'D:\Softwar
 $env:RUSTUP_HOME = "$tools\rustup"
 $env:CARGO_HOME = "$tools\cargo"
 $env:npm_config_cache = "$tools\npm-cache"
-$env:PATH = "$tools\cargo\bin;$tools\mingw\mingw64\bin;$env:PATH"
+$env:PATH = "$tools\cargo\bin;$tools\mingw\mingw64\bin;$tools\qpdf\bin;$env:PATH"

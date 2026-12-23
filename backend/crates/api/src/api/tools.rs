@@ -1,5 +1,8 @@
 use axum::{Json, extract::State};
-use pdf_studio_core::{models::Tool, processing::TOOLS};
+use pdf_studio_core::{
+    models::Tool,
+    processing::{TOOLS, options::MAX_OUTPUT_FILES},
+};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -17,6 +20,8 @@ pub struct Limits {
     pub max_files_per_job: u32,
     pub max_job_bytes: u64,
     pub retention_minutes: u32,
+    pub max_pages_per_job: u32,
+    pub max_output_files: u32,
 }
 
 /// Daftar tool beserta ketersediaannya dan batas yang berlaku.
@@ -29,6 +34,8 @@ pub async fn list(State(state): State<AppState>) -> Json<ToolList> {
             max_files_per_job: state.config.max_files_per_job,
             max_job_bytes: state.config.max_job_bytes,
             retention_minutes: state.config.retention.minutes(),
+            max_pages_per_job: state.config.max_pages_per_job,
+            max_output_files: MAX_OUTPUT_FILES,
         },
     })
 }

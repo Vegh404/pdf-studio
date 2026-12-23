@@ -45,10 +45,9 @@ pdf-studio/
 │  └─ crates/
 │     ├─ core/                config, database, errors, models, repositories,
 │     │                       services, storage, auth, telemetry
-│     ├─ engines/             trait engine dan adapter PDFium, lopdf, qpdf,
-│     │                       LibreOffice, Tesseract; penulis DOCX/XLSX/PPTX
 │     ├─ api/                 handler, middleware, admin, OpenAPI
-│     ├─ worker/              antrean, supervisor proses, verifikasi output
+│     ├─ worker/              antrean, supervisor proses, adapter engine,
+│     │                       verifikasi output
 │     └─ cleanup/             expiry, penghapusan, retry, orphan sweep
 ├─ frontend/src/              app, components, features, lib, pages
 ├─ fixtures/                  dokumen uji buatan sendiri
@@ -143,10 +142,8 @@ Teks dari editor dan password PDF tidak disimpan di database. Keduanya ditulis k
 | `GET /api/jobs/{id}` | Status, progress, `expires_at`, waktu server |
 | `POST /api/jobs/{id}/files` | Upload satu file per request |
 | `GET /api/jobs/{id}/files` | Daftar file |
-| `PATCH /api/jobs/{id}/files/order` | Mengubah urutan |
 | `DELETE /api/jobs/{id}/files/{file_id}` | Menghapus file input |
-| `POST /api/jobs/{id}/process` | Memulai proses |
-| `POST /api/jobs/{id}/archive` | Membuat ZIP hasil |
+| `POST /api/jobs/{id}/process` | Memulai proses; berisi pilihan tool dan urutan file |
 | `GET /api/jobs/{id}/download/{file_id}` | Download |
 | `DELETE /api/jobs/{id}` | Membatalkan dan menghapus job |
 | `POST /api/admin/auth/login`, `/logout`; `GET /api/admin/auth/me` | Sesi admin |
@@ -187,12 +184,11 @@ Proses ulang tidak mengubah `expires_at`.
 
 1. **Job dibuat.** `expires_at` masih kosong. `abandon_at` diisi supaya job tanpa upload tetap dibersihkan.
 2. **Upload pertama diterima.** File di-stream ke nama sementara, diperiksa ukuran dan signature-nya, lalu di-rename. Dalam satu transaksi, `first_upload_at` diisi waktu database dan `expires_at` ditambah 30 menit.
-3. **Inspeksi.** Worker memeriksa integritas, enkripsi, dan jumlah halaman.
-4. **Proses.** Worker mengambil task dengan lease. Timeout engine adalah nilai terkecil antara batas tool dan sisa waktu job.
-5. **Publikasi hasil.** Output dibuka ulang dan diverifikasi. Lalu, dengan baris job terkunci, sistem memastikan job masih `processing` dan belum kedaluwarsa sebelum mendaftarkan file. File yang tidak terdaftar tidak bisa diunduh.
-6. **Download.** Token, kepemilikan, path, dan `now() < expires_at` diperiksa. Stream yang masih berjalan diputus saat expiry.
-7. **Expiry.** Akses ditolak berdasarkan waktu, bukan status, sehingga tidak bergantung pada cleanup worker.
-8. **Cleanup.** Berjalan setiap menit.
+3. **Proses.** Worker mengambil task dengan lease, lalu memeriksa integritas, enkripsi, dan jumlah halaman setiap file. Timeout engine adalah nilai terkecil antara batas tool dan sisa waktu job.
+4. **Publikasi hasil.** Output dibuka ulang dan diverifikasi. Lalu, dengan baris job terkunci, sistem memastikan job masih `processing` dan belum kedaluwarsa sebelum mendaftarkan file. File yang tidak terdaftar tidak bisa diunduh.
+5. **Download.** Token, kepemilikan, path, dan `now() < expires_at` diperiksa. Stream yang masih berjalan diputus saat expiry.
+6. **Expiry.** Akses ditolak berdasarkan waktu, bukan status, sehingga tidak bergantung pada cleanup worker.
+7. **Cleanup.** Berjalan setiap menit.
 
 **Mencegah race condition**
 

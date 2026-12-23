@@ -17,6 +17,8 @@ export interface Limits {
   max_files_per_job: number;
   max_job_bytes: number;
   retention_minutes: number;
+  max_pages_per_job: number;
+  max_output_files: number;
 }
 
 export interface ToolList {
@@ -30,14 +32,34 @@ export interface Job {
   status: string;
   expires_at: string | null;
   server_time: string;
+  error: { code: string; message: string } | null;
 }
 
 export interface JobFile {
   id: string;
   name: string;
   size_bytes: number;
+  page_count: number | null;
   role: 'input' | 'output' | 'archive';
 }
+
+export interface PageRange {
+  from: number;
+  to: number;
+}
+
+export type SplitBy =
+  | { mode: 'every_page' }
+  | { mode: 'ranges' | 'extract'; ranges: PageRange[] }
+  | { mode: 'chunks'; size: number };
+
+export type CompressPreset = 'light' | 'balanced' | 'high';
+
+export type ProcessOptions =
+  | { tool: 'merge'; file_ids: string[] }
+  | { tool: 'split'; by: SplitBy }
+  | { tool: 'organize'; pages: { page: number; rotate: number }[] }
+  | { tool: 'compress'; preset: CompressPreset };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -82,15 +104,24 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal });
 
-export const createJob = (tool: string) =>
-  request<Job>('/jobs', {
+const post = <T>(path: string, body: unknown) =>
+  request<T>(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tool }),
+    body: JSON.stringify(body),
   });
 
-export const getJob = (jobId: string) =>
-  request<{ job: Job; files: JobFile[] }>(`/jobs/${jobId}`, {});
+export const createJob = (tool: string) => post<Job>('/jobs', { tool });
+
+export const startProcess = (jobId: string, options: ProcessOptions) =>
+  post<Job>(`/jobs/${jobId}/process`, options);
+
+export interface JobDetail {
+  job: Job;
+  files: JobFile[];
+}
+
+export const getJob = (jobId: string) => request<JobDetail>(`/jobs/${jobId}`, {});
 
 export const cancelJob = (jobId: string) =>
   request<undefined>(`/jobs/${jobId}`, { method: 'DELETE' });

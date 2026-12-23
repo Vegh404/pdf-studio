@@ -139,6 +139,20 @@ impl JobStorage {
         })
     }
 
+    /// Path file input untuk dibaca engine, setelah lokasinya dipastikan aman.
+    pub async fn locate(&self, job_id: Uuid, relative_path: &str) -> Result<PathBuf, AppError> {
+        self.resolve(job_id, relative_path).await?;
+        Ok(self.workspace(job_id).join(relative_path))
+    }
+
+    /// Area kerja untuk satu proses. Isinya terhapus saat nilai ini dibuang.
+    pub fn scratch(&self, job_id: Uuid) -> Scratch {
+        Scratch {
+            dir: self.workspace(job_id).join(WORK_DIR),
+            prefix: Uuid::new_v4().simple().to_string(),
+        }
+    }
+
     /// Path baru di folder kerja untuk ditulis engine.
     pub fn work_path(&self, job_id: Uuid) -> PathBuf {
         self.workspace(job_id)
@@ -271,6 +285,62 @@ impl JobStorage {
             return Err(AppError::Internal("storage path rejected".into()));
         }
         Ok(real_path)
+    }
+}
+
+/// File perantara milik satu proses, ditandai awalan nama yang unik.
+#[derive(Debug)]
+pub struct Scratch {
+    dir: PathBuf,
+    prefix: String,
+}
+
+impl Scratch {
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// `name` adalah teks tetap dari kode, bukan masukan pengguna.
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("{}-{name}", self.prefix))
+    }
+
+    /// File yang namanya diawali `name`, terurut menurut nama.
+    pub fn list(&self, name: &str) -> io::Result<Vec<PathBuf>> {
+        let start = format!("{}-{name}", self.prefix);
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(&self.dir)? {
+            let entry = entry?;
+            if entry
+                .file_name()
+                .to_str()
+                .is_some_and(|n| n.starts_with(&start))
+            {
+                found.push(entry.path());
+            }
+        }
+        found.sort();
+        Ok(found)
+    }
+
+    /// Total ukuran semua file perantara saat ini.
+    pub fn size(&self) -> u64 {
+        self.list("")
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|path| std::fs::metadata(path).ok())
+            .map(|metadata| metadata.len())
+            .sum()
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        for path in self.list("").unwrap_or_default() {
+            if std::fs::remove_file(path).is_err() {
+                tracing::warn!("intermediate file could not be removed; cleanup will retry");
+            }
+        }
     }
 }
 

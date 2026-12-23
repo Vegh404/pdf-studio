@@ -1,0 +1,150 @@
+//! Endpoint proses: validasi, antrean, dan status. Pengolahan nyata diuji di crate worker.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use axum::http::{Method, StatusCode};
+use common::{Client, PDF, PDF_MIME, TestApp, age_job};
+use pdf_studio_core::{repositories::cleanup::heartbeat, workers::PROCESSING_WORKER};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+async fn job(app: &TestApp, tool: &str, files: usize) -> (Client, Vec<Value>) {
+    let client = app.create_job(tool).await;
+    let mut ids = Vec::new();
+    for index in 0..files {
+        let name = format!("{index}.pdf");
+        let reply = app.upload(&client, &name, PDF_MIME, PDF).await;
+        assert_eq!(reply.status, StatusCode::CREATED);
+        ids.push(reply.json()["file"]["id"].clone());
+    }
+    (client, ids)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_valid_request_is_queued_once(pool: PgPool) {
+    let app = TestApp::new(pool.clone(), &[]).await;
+    let (client, ids) = job(&app, "merge", 2).await;
+    let options = json!({"tool": "merge", "file_ids": [ids[1], ids[0]]});
+    let expiry = app.call(&client, Method::GET, "").await.json()["job"]["expires_at"].clone();
+
+    let reply = app.process(&client, &options).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED);
+    assert_eq!(reply.json()["status"], "queued");
+    assert_eq!(reply.json()["expires_at"], expiry);
+
+    // Selama antre, proses kedua dan perubahan file ditolak.
+    let again = app.process(&client, &options).await;
+    again.assert_error(StatusCode::CONFLICT, "JOB_LOCKED");
+    let upload = app.upload(&client, "c.pdf", PDF_MIME, PDF).await;
+    upload.assert_error(StatusCode::CONFLICT, "JOB_LOCKED");
+    let path = format!("/files/{}", ids[0].as_str().unwrap());
+    let removal = app.call(&client, Method::DELETE, &path).await;
+    removal.assert_error(StatusCode::CONFLICT, "JOB_LOCKED");
+
+    let files = app.call(&client, Method::GET, "/files").await.json();
+    assert_eq!(files["files"][0]["id"], ids[1], "urutan baru tersimpan");
+    let tasks: i64 = sqlx::query_scalar("SELECT count(*) FROM job_tasks")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(tasks, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invalid_requests_are_rejected(pool: PgPool) {
+    let app = TestApp::new(pool.clone(), &[]).await;
+    let (client, ids) = job(&app, "merge", 2).await;
+    let (other, foreign) = job(&app, "merge", 1).await;
+    for (options, status, code) in [
+        (
+            json!({"tool": "merge"}),
+            StatusCode::BAD_REQUEST,
+            "INVALID_REQUEST",
+        ),
+        (
+            json!({"tool": "hapus"}),
+            StatusCode::BAD_REQUEST,
+            "INVALID_REQUEST",
+        ),
+        (
+            json!({"tool": "compress", "preset": "high"}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "INVALID_OPTIONS",
+        ),
+        (
+            json!({"tool": "merge", "file_ids": [ids[0]]}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "NOT_ENOUGH_FILES",
+        ),
+        // File milik job lain tidak bisa diselipkan.
+        (
+            json!({"tool": "merge", "file_ids": [ids[0], foreign[0]]}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "INVALID_OPTIONS",
+        ),
+    ] {
+        app.process(&client, &options)
+            .await
+            .assert_error(status, code);
+    }
+
+    let empty = app.create_job("compress").await;
+    let compress = json!({"tool": "compress", "preset": "high"});
+    app.process(&empty, &compress)
+        .await
+        .assert_error(StatusCode::UNPROCESSABLE_ENTITY, "NOT_ENOUGH_FILES");
+
+    let stranger = Client {
+        id: client.id.clone(),
+        token: other.token,
+    };
+    let options = json!({"tool": "merge", "file_ids": ids});
+    app.process(&stranger, &options)
+        .await
+        .assert_error(StatusCode::NOT_FOUND, "NOT_FOUND");
+
+    age_job(&pool, &client, 30).await;
+    app.process(&client, &options)
+        .await
+        .assert_error(StatusCode::GONE, "JOB_EXPIRED");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn failures_are_visible_and_retryable(pool: PgPool) {
+    let app = TestApp::new(pool.clone(), &[]).await;
+    let (client, _) = job(&app, "compress", 1).await;
+    let compress = json!({"tool": "compress", "preset": "high"});
+    app.process(&client, &compress).await;
+    for sql in [
+        "UPDATE job_tasks SET status = 'failed'",
+        "UPDATE processing_jobs SET status = 'failed', outcome = 'failed',
+                error_code = 'CORRUPT_FILE', error_message = 'File rusak.'",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    let shown = app.call(&client, Method::GET, "").await.json();
+    assert_eq!(
+        shown["job"]["error"],
+        json!({"code": "CORRUPT_FILE", "message": "File rusak."})
+    );
+    let retried = app.process(&client, &compress).await;
+    assert_eq!(retried.status, StatusCode::ACCEPTED);
+    assert_eq!(retried.json()["error"], Value::Null);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn processing_health_follows_the_worker(pool: PgPool) {
+    let app = TestApp::new(pool.clone(), &[]).await;
+    let down = app.get("/api/health/processing").await;
+    assert_eq!(down.status, StatusCode::SERVICE_UNAVAILABLE);
+    heartbeat(&pool, "w1", PROCESSING_WORKER, true)
+        .await
+        .unwrap();
+    let up = app.get("/api/health/processing").await;
+    assert_eq!(
+        (up.status, up.json()),
+        (StatusCode::OK, json!({"status": "up"}))
+    );
+}

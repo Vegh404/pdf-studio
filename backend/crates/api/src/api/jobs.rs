@@ -17,6 +17,7 @@ use pdf_studio_core::{
     config::AppEnv,
     errors::AppError,
     models::{Job, JobFile},
+    processing::options::ProcessOptions,
     repositories, services,
     storage::ReceivedFile,
 };
@@ -50,10 +51,23 @@ pub struct JobView {
     /// Kosong sampai file pertama diterima.
     expires_at: Option<DateTime<Utc>>,
     server_time: DateTime<Utc>,
+    /// Hanya terisi saat status `failed`.
+    error: Option<JobError>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct JobError {
+    #[schema(example = "PASSWORD_PROTECTED")]
+    code: String,
+    message: String,
 }
 
 impl From<Job> for JobView {
     fn from(job: Job) -> Self {
+        let error = match (job.status.as_str(), job.error_code, job.error_message) {
+            ("failed", Some(code), Some(message)) => Some(JobError { code, message }),
+            _ => None,
+        };
         Self {
             id: job.id,
             tool: job.tool_type,
@@ -61,6 +75,7 @@ impl From<Job> for JobView {
             created_at: job.created_at,
             expires_at: job.expires_at,
             server_time: job.server_time,
+            error,
         }
     }
 }
@@ -297,6 +312,39 @@ pub async fn remove_file(
     let file_id = access.file_id()?;
     services::jobs::remove_input(&state.pool, &state.storage, access.job.id, file_id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Memulai proses. Pantau hasilnya lewat `GET /api/jobs/{job_id}`. Memproses ulang mengganti
+/// hasil sebelumnya dan tidak memperpanjang masa simpan.
+#[utoipa::path(
+    post,
+    path = "/api/jobs/{job_id}/process",
+    params(("job_id" = Uuid, Path)),
+    request_body = ProcessOptions,
+    responses(
+        (status = 202, body = JobView),
+        (status = 400, body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 409, description = "Sedang diproses", body = ErrorResponse),
+        (status = 410, body = ErrorResponse),
+        (status = 422, description = "Pilihan tidak valid", body = ErrorResponse)
+    )
+)]
+pub async fn process(
+    State(state): State<AppState>,
+    access: JobAccess,
+    body: Result<Json<ProcessOptions>, JsonRejection>,
+) -> Result<(StatusCode, Json<JobView>), ApiError> {
+    let Json(options) = body.map_err(|_| AppError::InvalidRequest)?;
+    let job = services::jobs::start(
+        &state.pool,
+        &state.storage,
+        &state.config,
+        access.job.id,
+        &options,
+    )
+    .await?;
+    Ok((StatusCode::ACCEPTED, Json(job.into())))
 }
 
 /// Mengunduh file milik job. Stream yang masih berjalan diputus saat masa simpan habis.

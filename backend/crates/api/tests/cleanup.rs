@@ -47,7 +47,7 @@ async fn job_with_file(app: &TestApp) -> Client {
 async fn enqueue(app: &TestApp, client: &Client) {
     let mut tx = app.state.pool.begin().await.unwrap();
     jobs::lock(&mut tx, id_of(client)).await.unwrap();
-    task_repo::enqueue(&mut tx, id_of(client), "process")
+    task_repo::enqueue(&mut tx, id_of(client), "process", &serde_json::json!({}))
         .await
         .unwrap();
     tx.commit().await.unwrap();
@@ -325,6 +325,8 @@ async fn output_created_late_keeps_the_job_expiry(pool: PgPool) {
                 path: path.clone(),
                 display_name: "hasil.pdf".into(),
                 mime_type: PDF_MIME,
+                page_count: None,
+                is_archive: false,
             }])
         })
         .await
@@ -422,6 +424,8 @@ async fn result_finished_after_expiry_is_never_published(pool: PgPool) {
                 path: path.clone(),
                 display_name: "hasil.pdf".into(),
                 mime_type: PDF_MIME,
+                page_count: None,
+                is_archive: false,
             }])
         })
         .await

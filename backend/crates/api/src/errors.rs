@@ -34,7 +34,11 @@ impl From<AppError> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let status = match &self.0 {
+        let error = match &self.0 {
+            AppError::InFile { source, .. } => source.as_ref(),
+            other => other,
+        };
+        let status = match error {
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             AppError::InvalidRequest => StatusCode::BAD_REQUEST,
@@ -46,10 +50,22 @@ impl IntoResponse for ApiError {
             AppError::UnsupportedFile | AppError::FileMismatch => {
                 StatusCode::UNSUPPORTED_MEDIA_TYPE
             }
-            AppError::EmptyFile | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,
+            AppError::InvalidOptions(_)
+            | AppError::NotEnoughFiles { .. }
+            | AppError::PasswordProtected
+            | AppError::TooManyPages { .. }
+            | AppError::PageOutOfRange { .. }
+            | AppError::TooManyOutputs { .. }
+            | AppError::OutputTooLarge
+            | AppError::NotSmaller
+            | AppError::EmptyFile
+            | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::UploadTimeout => StatusCode::REQUEST_TIMEOUT,
             AppError::Busy | AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
-            AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::ProcessingTimeout
+            | AppError::ProcessingFailed(_)
+            | AppError::InFile { .. }
+            | AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if status.is_server_error() {
             tracing::error!(code = self.0.code(), detail = %self.0, "request failed");

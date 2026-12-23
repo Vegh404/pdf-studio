@@ -1,18 +1,30 @@
-import type { Limits, Tool } from '../../lib/api';
+import { SortableArea, SortableItem } from '../../components/Sortable';
+import { downloadUrl, type Limits, type Tool } from '../../lib/api';
+import { ProcessPanel } from '../process/ProcessPanel';
+import { Results } from '../process/Results';
+import { useProcess } from '../process/useProcess';
 import { Countdown } from './Countdown';
 import { Dropzone } from './Dropzone';
 import { FileRow } from './FileRow';
 import { acceptedExtensions, formatSize, maxFiles } from './files';
-import { useUploadJob } from './useUploadJob';
+import { useUploadJob, type UploadItem } from './useUploadJob';
 
 export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
   const job = useUploadJob(tool, limits);
+  const process = useProcess(job.jobId);
   const extensions = acceptedExtensions(tool);
   const max = maxFiles(tool, limits);
   const full = job.items.filter((item) => item.state !== 'failed').length >= max;
   const hint = `${extensions.join(', ')} · maksimal ${formatSize(limits.max_upload_bytes)} per file${
     max > 1 ? ` · sampai ${max} file` : ''
   }`;
+
+  const sourceOf = (item: UploadItem) => {
+    if (item.state !== 'done' || !item.name.toLowerCase().endsWith('.pdf')) return null;
+    if (item.file) return item.file;
+    return job.jobId && item.fileId ? downloadUrl(job.jobId, item.fileId) : null;
+  };
+  const sortable = tool.id === 'merge' && job.items.length > 1 && !process.busy;
 
   return (
     <div>
@@ -26,7 +38,7 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
         accept={extensions}
         multiple={max > 1}
         hint={hint}
-        disabled={full || job.restoring}
+        disabled={full || job.restoring || process.busy}
         onFiles={job.add}
       />
       {full && max === 1 && (
@@ -57,17 +69,47 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
               Batalkan dan kosongkan
             </button>
           </div>
-          <ul className="divide-y divide-line">
-            {job.items.map((item) => (
-              <FileRow
-                key={item.key}
-                item={item}
-                jobId={job.jobId}
-                onRemove={() => void job.remove(item)}
-              />
-            ))}
-          </ul>
+          <SortableArea ids={job.items.map(({ key }) => key)} onMove={job.move}>
+            <ul className="divide-y divide-line">
+              {job.items.map((item) => (
+                <SortableItem
+                  key={item.key}
+                  id={item.key}
+                  label={item.name}
+                  disabled={!sortable}
+                  className=""
+                >
+                  {(handle) => (
+                    <FileRow
+                      item={item}
+                      jobId={job.jobId}
+                      source={sourceOf(item)}
+                      handle={handle}
+                      disabled={process.busy}
+                      onRemove={() => void job.remove(item)}
+                    />
+                  )}
+                </SortableItem>
+              ))}
+            </ul>
+          </SortableArea>
         </section>
+      )}
+
+      {tool.status === 'available' && (
+        <ProcessPanel
+          toolId={tool.id}
+          limits={limits}
+          items={job.items}
+          sourceOf={sourceOf}
+          busy={process.busy}
+          queued={process.queued}
+          error={process.error}
+          onRun={process.start}
+        />
+      )}
+      {job.jobId && !process.busy && (
+        <Results toolId={tool.id} jobId={job.jobId} files={process.results} />
       )}
 
       <p className="mt-4 leading-relaxed text-muted">

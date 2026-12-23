@@ -20,6 +20,8 @@ export interface UploadItem {
   state: 'waiting' | 'uploading' | 'done' | 'failed';
   progress: number;
   fileId?: string;
+  /** Tidak ada setelah halaman dimuat ulang; isinya lalu diambil dari server. */
+  file?: File;
   error?: string;
 }
 
@@ -177,7 +179,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
     const run = session.current;
     for (const file of files) {
       const key = crypto.randomUUID();
-      const item = { key, name: file.name, size: file.size, progress: 0 };
+      const item = { key, name: file.name, size: file.size, progress: 0, file };
       const error = checkFile(file, tool, limits);
       if (error) {
         added.push({ ...item, state: 'failed', error });
@@ -217,6 +219,13 @@ export function useUploadJob(tool: Tool, limits: Limits) {
     setItems((current) => current.filter(({ key }) => key !== item.key));
   };
 
+  const move = (from: number, to: number) =>
+    setItems((current) => {
+      const next = [...current];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
+
   const reset = async () => {
     const id = jobRef.current;
     stopUploads();
@@ -236,5 +245,5 @@ export function useUploadJob(tool: Tool, limits: Limits) {
     setNotice(null);
   };
 
-  return { items, jobId, deadline, expired, notice, restoring, add, remove, reset, expire };
+  return { items, jobId, deadline, expired, notice, restoring, add, remove, move, reset, expire };
 }

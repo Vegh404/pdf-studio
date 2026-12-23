@@ -11,8 +11,8 @@ use crate::{
     errors::AppError,
     formats::{self, FileFormat},
     models::{Job, JobFile, Tool, ToolStatus},
-    processing::find_tool,
-    repositories::jobs as repo,
+    processing::{find_tool, options::ProcessOptions},
+    repositories::{jobs as repo, tasks},
     storage::{JobStorage, ReceivedFile},
 };
 
@@ -172,6 +172,63 @@ pub async fn remove_input(
         tracing::warn!(%job_id, detail = %error, "file left for workspace cleanup");
     }
     Ok(())
+}
+
+/// Memasukkan job ke antrean. Hasil proses sebelumnya dihapus; masa simpan tidak berubah.
+pub async fn start(
+    pool: &PgPool,
+    storage: &JobStorage,
+    config: &Config,
+    job_id: Uuid,
+    options: &ProcessOptions,
+) -> Result<Job, AppError> {
+    options.validate(config.max_pages_per_job)?;
+    let mut tx = pool.begin().await?;
+    let job = repo::lock(&mut tx, job_id).await?;
+    ensure_active(&job)?;
+    if !job.accepts_changes() {
+        return Err(AppError::JobLocked);
+    }
+    if options.tool_id() != job.tool_type {
+        return Err(AppError::InvalidOptions(
+            "Pilihan ini bukan untuk tool yang sedang dipakai.",
+        ));
+    }
+    let inputs = repo::inputs(&mut tx, job_id).await?;
+    if inputs.is_empty() {
+        return Err(AppError::NotEnoughFiles { min: 1 });
+    }
+    if let ProcessOptions::Merge { file_ids } = options {
+        // Tanpa ID ganda (sudah divalidasi), panjang yang sama berarti daftarnya persis sama.
+        if file_ids.len() != inputs.len() || !inputs.iter().all(|file| file_ids.contains(&file.id))
+        {
+            return Err(AppError::InvalidOptions(
+                "Urutan file tidak sesuai dengan daftar file.",
+            ));
+        }
+        repo::reorder_inputs(&mut tx, job_id, file_ids).await?;
+    }
+    let replaced = repo::delete_results(&mut tx, job_id).await?;
+    let stored = serde_json::to_value(options)
+        .map_err(|_| AppError::Internal("options cannot be stored".into()))?;
+    tasks::enqueue(&mut tx, job_id, "process", &stored).await?;
+    let details = json!({ "input_files": inputs.len() });
+    repo::record_event(
+        &mut tx,
+        job_id,
+        "process_requested",
+        "Proses diminta.",
+        details,
+    )
+    .await?;
+    let job = repo::lock(&mut tx, job_id).await?;
+    tx.commit().await?;
+    for path in replaced {
+        if let Err(error) = storage.remove(job_id, &path).await {
+            tracing::warn!(%job_id, detail = %error, "file left for workspace cleanup");
+        }
+    }
+    Ok(job)
 }
 
 /// Akses tertutup seketika. Penghapusan fisik dilakukan proses cleanup.

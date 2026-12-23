@@ -2,6 +2,9 @@
 
 pub mod tasks;
 
+/// Nama jenis worker pemroses di tabel heartbeat.
+pub const PROCESSING_WORKER: &str = "processing";
+
 /// Selesai ketika proses diminta berhenti (Ctrl+C, atau SIGTERM di Linux).
 pub async fn shutdown_signal() {
     let interrupt = async {

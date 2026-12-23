@@ -2,11 +2,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { pdfAssets } from './pdfAssets.ts';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'DEV_');
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), pdfAssets()],
     server: {
       port: 5173,
       strictPort: true,

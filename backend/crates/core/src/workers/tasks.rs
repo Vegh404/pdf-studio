@@ -55,6 +55,9 @@ pub struct Output {
     pub path: PathBuf,
     pub display_name: String,
     pub mime_type: &'static str,
+    pub page_count: Option<u32>,
+    /// ZIP berisi semua hasil, bukan hasil tersendiri.
+    pub is_archive: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -73,6 +76,10 @@ impl TaskWorker {
             id: format!("worker-{}", Uuid::new_v4()),
             timing,
         }
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
     }
 
     pub async fn claim(&self) -> Result<Option<TaskRow>, AppError> {
@@ -166,6 +173,12 @@ impl TaskWorker {
                 mime_type: output.mime_type,
                 size_bytes: size as i64,
                 sort_order: index as i32,
+                page_count: output.page_count.map(|pages| pages as i32),
+                role: if output.is_archive {
+                    "archive"
+                } else {
+                    "output"
+                },
             };
             repo::insert_output(&mut tx, task.job_id, row).await?;
             stored_files.push(stored);

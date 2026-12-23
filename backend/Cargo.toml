@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/api", "crates/cleanup"]
+members = ["crates/core", "crates/api", "crates/cleanup", "crates/worker"]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,6 +16,8 @@ futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hex = "0.4"
 http-body-util = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+lopdf = { version = "0.48", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -29,7 +31,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 utoipa = { version = "6", features = ["axum_extras", "chrono", "uuid"] }
 uuid = { version = "1", features = ["v4", "serde"] }
-# Hanya untuk membaca daftar isi OOXML, jadi tanpa codec kompresi.
+# Tanpa codec: membaca daftar isi OOXML dan menulis ZIP berisi PDF yang sudah terkompresi.
 zip = { version = "=9.9.0", default-features = false }
 pdf-studio-core = { path = "crates/core" }
 
@@ -46,6 +48,31 @@ dbg_macro = "deny"
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+debug = false
+
+# Tanpa optimasi, pengolahan gambar puluhan kali lebih lambat.
+[profile.dev.package.image]
+opt-level = 3
+debug = false
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+debug = false
+
+[profile.dev.package.zune-core]
+opt-level = 3
+debug = false
+
+[profile.dev.package.flate2]
+opt-level = 3
+debug = false
+
+[profile.dev.package.zlib-rs]
+opt-level = 3
+debug = false
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
 debug = false
 
 [profile.release]

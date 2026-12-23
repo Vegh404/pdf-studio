@@ -3,6 +3,7 @@ import {
   FileSpreadsheet,
   FileText,
   Images,
+  LayoutGrid,
   Merge,
   PenLine,
   Presentation,
@@ -15,6 +16,7 @@ import {
 const ICONS: Record<string, LucideIcon> = {
   merge: Merge,
   split: Split,
+  organize: LayoutGrid,
   compress: Shrink,
   'docx-to-pdf': FileText,
   'pdf-to-docx': FileText,
