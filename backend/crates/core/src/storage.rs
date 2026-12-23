@@ -3,6 +3,7 @@
 use std::{
     io,
     path::{Component, Path, PathBuf},
+    time::Duration,
 };
 
 use tokio::{fs, io::AsyncWriteExt};
@@ -12,6 +13,11 @@ use crate::errors::AppError;
 
 const INCOMING_DIR: &str = "incoming";
 const INPUT_DIR: &str = "input";
+const WORK_DIR: &str = "work";
+const OUTPUT_DIR: &str = "output";
+const WORKSPACE_DIRS: [&str; 4] = [INCOMING_DIR, INPUT_DIR, WORK_DIR, OUTPUT_DIR];
+/// Penanda bahwa root adalah storage yang benar, bukan mount point yang sedang kosong.
+const ROOT_MARKER: &str = ".pdf-studio-storage";
 
 fn failed(action: &'static str) -> impl Fn(io::Error) -> AppError {
     // Path tidak ikut dicatat; `kind` cukup untuk diagnosis.
@@ -35,7 +41,24 @@ impl JobStorage {
             .map_err(failed("create root"))?;
         let probe = self.root.join(format!(".write-check-{}", Uuid::new_v4()));
         fs::write(&probe, b"").await.map_err(failed("write root"))?;
-        fs::remove_file(&probe).await.map_err(failed("write root"))
+        fs::remove_file(&probe)
+            .await
+            .map_err(failed("write root"))?;
+        fs::write(self.root.join(ROOT_MARKER), b"")
+            .await
+            .map_err(failed("mark root"))
+    }
+
+    /// Tanpa pemeriksaan ini, volume yang lepas akan terlihat seperti file yang sudah terhapus.
+    pub async fn verify(&self) -> Result<(), AppError> {
+        let marker = fs::symlink_metadata(self.root.join(ROOT_MARKER))
+            .await
+            .map_err(failed("verify root"))?;
+        if marker.is_file() {
+            Ok(())
+        } else {
+            Err(AppError::Internal("storage root marker is invalid".into()))
+        }
     }
 
     fn workspace(&self, job_id: Uuid) -> PathBuf {
@@ -45,11 +68,8 @@ impl JobStorage {
     /// Satu-satunya tempat folder job dibuat. Penulis lain tidak boleh membuatnya kembali.
     pub async fn create_workspace(&self, job_id: Uuid) -> Result<(), AppError> {
         let workspace = self.workspace(job_id);
-        for directory in [
-            workspace.clone(),
-            workspace.join(INCOMING_DIR),
-            workspace.join(INPUT_DIR),
-        ] {
+        let children = WORKSPACE_DIRS.map(|name| workspace.join(name));
+        for directory in std::iter::once(workspace).chain(children) {
             let builder = fs::DirBuilder::new();
             #[cfg(unix)]
             let builder = {
@@ -68,11 +88,8 @@ impl JobStorage {
     /// Hanya untuk job yang gagal didaftarkan dan belum pernah menerima file.
     pub async fn discard_empty_workspace(&self, job_id: Uuid) {
         let workspace = self.workspace(job_id);
-        for directory in [
-            workspace.join(INCOMING_DIR),
-            workspace.join(INPUT_DIR),
-            workspace.clone(),
-        ] {
+        let children = WORKSPACE_DIRS.map(|name| workspace.join(name));
+        for directory in children.into_iter().chain([workspace]) {
             if fs::remove_dir(&directory).await.is_err() {
                 tracing::warn!(%job_id, "empty workspace could not be removed");
                 return;
@@ -120,6 +137,102 @@ impl JobStorage {
             relative_path,
             internal_name: upload.name,
         })
+    }
+
+    /// Path baru di folder kerja untuk ditulis engine.
+    pub fn work_path(&self, job_id: Uuid) -> PathBuf {
+        self.workspace(job_id)
+            .join(WORK_DIR)
+            .join(Uuid::new_v4().simple().to_string())
+    }
+
+    /// Memindahkan hasil dari folder kerja ke folder output dan mengembalikan ukurannya.
+    pub async fn accept_output(
+        &self,
+        job_id: Uuid,
+        work_path: &Path,
+    ) -> Result<(StoredFile, u64), AppError> {
+        let name = work_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("");
+        let source = self.resolve(job_id, &format!("{WORK_DIR}/{name}")).await?;
+        let size = fs::metadata(&source)
+            .await
+            .map_err(failed("inspect output"))?
+            .len();
+        if size == 0 {
+            return Err(AppError::Internal("engine produced an empty file".into()));
+        }
+        let internal_name = Uuid::new_v4().simple().to_string();
+        let target = self.workspace(job_id).join(OUTPUT_DIR).join(&internal_name);
+        fs::rename(&source, &target)
+            .await
+            .map_err(failed("accept output"))?;
+        let stored = StoredFile {
+            temp: TempPath(Some(target)),
+            relative_path: format!("{OUTPUT_DIR}/{internal_name}"),
+            internal_name,
+        };
+        Ok((stored, size))
+    }
+
+    /// Menghapus seluruh workspace. `Ok` hanya setelah filesystem memastikan foldernya hilang.
+    ///
+    /// Path selalu `<root>/<uuid>`, dan `remove_dir_all` tidak mengikuti symlink, jadi tautan
+    /// di dalam workspace ikut terhapus tanpa menyentuh tujuannya.
+    pub async fn remove_workspace(&self, job_id: Uuid) -> Result<(), AppError> {
+        self.verify().await?;
+        let path = self.workspace(job_id);
+        let removed = match fs::symlink_metadata(&path).await {
+            Ok(metadata) if metadata.is_file() => fs::remove_file(&path).await,
+            Ok(_) => fs::remove_dir_all(&path).await,
+            Err(error) => Err(error),
+        };
+        match removed {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(failed("remove workspace")(error));
+            }
+            _ => {}
+        }
+        match fs::symlink_metadata(&path).await {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(failed("confirm removal")(error)),
+            Ok(_) => Err(AppError::Internal(
+                "storage remove workspace: still present".into(),
+            )),
+        }
+    }
+
+    /// Folder job di root yang terakhir berubah sebelum `older_than` yang lalu.
+    /// Nama selain UUID diabaikan supaya file asing tidak pernah ikut terhapus.
+    pub async fn stale_workspaces(&self, older_than: Duration) -> Result<Vec<Uuid>, AppError> {
+        self.verify().await?;
+        let mut entries = fs::read_dir(&self.root)
+            .await
+            .map_err(failed("list root"))?;
+        let mut stale = Vec::new();
+        while let Some(entry) = entries.next_entry().await.map_err(failed("list root"))? {
+            let name = entry.file_name();
+            let Some(id) = name.to_str().and_then(|name| {
+                Uuid::parse_str(name)
+                    .ok()
+                    .filter(|id| id.to_string() == name)
+            }) else {
+                continue;
+            };
+            let Ok(metadata) = fs::symlink_metadata(entry.path()).await else {
+                continue;
+            };
+            let age = metadata
+                .modified()
+                .ok()
+                .and_then(|modified| modified.elapsed().ok());
+            if age.is_some_and(|age| age >= older_than) {
+                stale.push(id);
+            }
+        }
+        Ok(stale)
     }
 
     /// Membuka file untuk dibaca setelah memastikan lokasinya di dalam workspace job.
@@ -282,8 +395,9 @@ mod tests {
         };
         assert!(matches!(upload.finish().await, Err(AppError::EmptyFile)));
         storage.discard_empty_workspace(job_id).await;
-        assert_eq!(std::fs::read_dir(&storage.root).unwrap().count(), 0);
-        std::fs::remove_dir(&storage.root).unwrap();
+        let left: Vec<_> = std::fs::read_dir(&storage.root).unwrap().collect();
+        assert_eq!(left.len(), 1, "hanya penanda root");
+        std::fs::remove_dir_all(&storage.root).unwrap();
     }
 
     #[tokio::test]
@@ -301,6 +415,68 @@ mod tests {
             assert!(storage.open(job_id, path).await.is_err(), "{path}");
         }
         assert!(storage.create_workspace(job_id).await.is_err());
+        std::fs::remove_dir_all(&storage.root).unwrap();
+    }
+
+    /// Tautan ke folder: junction di Windows (tanpa hak admin), symlink di Unix.
+    fn link_dir(target: &Path, link: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+        #[cfg(windows)]
+        assert!(
+            std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .args([link, target])
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+    }
+
+    #[tokio::test]
+    async fn removal_never_follows_links() {
+        let (storage, job_id) = storage().await;
+        let outside = std::env::temp_dir().join(format!("pdf-studio-luar-{}", Uuid::new_v4()));
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("penting"), b"x").unwrap();
+
+        let input = storage.workspace(job_id).join(INPUT_DIR);
+        link_dir(&outside, &input.join("tautan"));
+        assert!(storage.open(job_id, "input/tautan/penting").await.is_err());
+        std::fs::write(input.join("a"), b"x").unwrap();
+        storage.remove_workspace(job_id).await.unwrap();
+        assert!(!storage.workspace(job_id).exists());
+
+        // Workspace yang seluruhnya diganti tautan.
+        let replaced = Uuid::new_v4();
+        link_dir(&outside, &storage.workspace(replaced));
+        storage.remove_workspace(replaced).await.unwrap();
+        assert!(std::fs::symlink_metadata(storage.workspace(replaced)).is_err());
+
+        assert_eq!(std::fs::read(outside.join("penting")).unwrap(), b"x");
+        std::fs::remove_dir_all(&outside).unwrap();
+        std::fs::remove_dir_all(&storage.root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn missing_volume_is_not_mistaken_for_success() {
+        let (storage, job_id) = storage().await;
+        std::fs::remove_file(storage.root.join(ROOT_MARKER)).unwrap();
+        assert!(storage.remove_workspace(job_id).await.is_err());
+        assert!(storage.stale_workspaces(Duration::ZERO).await.is_err());
+        assert!(storage.workspace(job_id).exists());
+        std::fs::remove_dir_all(&storage.root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn only_old_job_folders_count_as_stale() {
+        let (storage, job_id) = storage().await;
+        std::fs::create_dir(storage.root.join("folder-lain")).unwrap();
+        let hour = Duration::from_secs(3600);
+        assert!(storage.stale_workspaces(hour).await.unwrap().is_empty());
+        let all = storage.stale_workspaces(Duration::ZERO).await.unwrap();
+        assert_eq!(all, [job_id]);
         std::fs::remove_dir_all(&storage.root).unwrap();
     }
 

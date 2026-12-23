@@ -70,12 +70,18 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
         </section>
       )}
 
-      {job.deadline !== null && (
-        <p className="mt-4 text-muted">
-          Akses ke file berakhir dalam <Countdown deadline={job.deadline} onExpire={job.expire} />.
-          Membuka atau mengunduh file tidak menambah waktu.
-        </p>
-      )}
+      <p className="mt-4 leading-relaxed text-muted">
+        {job.deadline === null ? (
+          <>
+            Semua file dihapus otomatis {limits.retention_minutes} menit setelah unggahan pertama.
+          </>
+        ) : (
+          <>
+            Akses ke file berakhir dalam <Countdown deadline={job.deadline} onExpire={job.expire} />
+            , lalu semuanya dihapus otomatis. Membuka atau mengunduh file tidak menambah waktu.
+          </>
+        )}
+      </p>
     </div>
   );
 }

@@ -15,6 +15,33 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
 
+pub const PDF: &[u8] = b"%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+pub const PDF_MIME: &str = "application/pdf";
+
+/// Memundurkan waktu job tanpa mematikan aturan expiry selain trigger untuk satu transaksi.
+pub async fn age_job(pool: &PgPool, client: &Client, minutes: i32) {
+    let id = Uuid::parse_str(&client.id).unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("SET LOCAL session_replication_role = replica")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    for sql in [
+        "UPDATE processing_jobs SET first_upload_at = first_upload_at - make_interval(mins => $2),
+             expires_at = expires_at - make_interval(mins => $2),
+             abandon_at = abandon_at - make_interval(mins => $2) WHERE id = $1",
+        "UPDATE job_files SET expires_at = expires_at - make_interval(mins => $2) WHERE job_id = $1",
+    ] {
+        sqlx::query(sql)
+            .bind(id)
+            .bind(minutes)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+}
+
 pub struct TestApp {
     pub router: Router,
     pub state: AppState,
@@ -91,6 +118,11 @@ impl TestApp {
         }
     }
 
+    pub async fn get(&self, uri: &str) -> Reply {
+        self.send(Request::get(uri).body(Body::empty()).unwrap())
+            .await
+    }
+
     pub async fn create_job(&self, tool: &str) -> Client {
         let request = Request::post("/api/jobs")
             .header(header::CONTENT_TYPE, "application/json")
@@ -136,9 +168,17 @@ impl TestApp {
         self.send(request).await
     }
 
+    /// Jumlah folder job di storage.
+    pub fn workspaces(&self) -> usize {
+        std::fs::read_dir(&self.root)
+            .unwrap()
+            .filter(|entry| entry.as_ref().unwrap().path().is_dir())
+            .count()
+    }
+
     /// Semua file yang benar-benar ada di workspace job.
     pub fn stored_files(&self, client: &Client) -> Vec<PathBuf> {
-        ["incoming", "input"]
+        ["incoming", "input", "work", "output"]
             .iter()
             .flat_map(|dir| std::fs::read_dir(self.root.join(&client.id).join(dir)).unwrap())
             .map(|entry| entry.unwrap().path())

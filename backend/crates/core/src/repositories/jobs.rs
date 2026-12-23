@@ -81,10 +81,12 @@ pub async fn mark_uploading(
 }
 
 pub async fn cancel(tx: &mut PgConnection, id: Uuid) -> Result<(), AppError> {
-    sqlx::query("UPDATE processing_jobs SET status = 'cancelled' WHERE id = $1")
-        .bind(id)
-        .execute(tx)
-        .await?;
+    sqlx::query(
+        "UPDATE processing_jobs SET status = 'cancelled', outcome = 'cancelled' WHERE id = $1",
+    )
+    .bind(id)
+    .execute(tx)
+    .await?;
     Ok(())
 }
 

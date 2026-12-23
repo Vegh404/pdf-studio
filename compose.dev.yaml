@@ -30,6 +30,7 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
       MAX_FILES_PER_JOB: ${MAX_FILES_PER_JOB:-20}
       RETENTION_MINUTES: ${RETENTION_MINUTES:-30}
+      CLEANUP_INTERVAL_SECS: ${CLEANUP_INTERVAL_SECS:-60}
       CORS_ALLOWED_ORIGINS: http://localhost:5173
       LOG_FORMAT: pretty
     volumes:
@@ -48,6 +49,33 @@ services:
       retries: 5
       # Kompilasi pertama membutuhkan waktu lama.
       start_period: 15m
+
+  cleanup-worker:
+    build:
+      context: .
+      dockerfile: deploy/dev/api.Dockerfile
+    command: ["cargo", "run", "--locked", "-p", "pdf-studio-cleanup"]
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgres://pdf_studio:${POSTGRES_PASSWORD}@postgres:5432/pdf_studio
+      STORAGE_ROOT: /data/jobs
+      CLEANUP_INTERVAL_SECS: ${CLEANUP_INTERVAL_SECS:-60}
+      LOG_FORMAT: pretty
+    volumes:
+      - ./backend:/app/backend:ro
+      - cargo_cache:/cache
+      - job_data:/data/jobs
+    restart: unless-stopped
+    depends_on:
+      # API menjalankan migration dan menyiapkan storage.
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/cache/target/debug/pdf-studio-cleanup", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
 
   frontend:
     build:

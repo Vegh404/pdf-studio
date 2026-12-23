@@ -62,6 +62,7 @@ beforeEach(() => {
 describe('panel unggah', () => {
   it('mengunggah ke satu job dan menghitung mundur menurut jam server', async () => {
     open();
+    expect(screen.getByText(/dihapus otomatis 30 menit/)).toBeInTheDocument();
     choose(pdf('a.pdf'), pdf('b.pdf'));
     expect(await screen.findAllByText(/Terunggah/)).toHaveLength(2);
     expect(api.createJob).toHaveBeenCalledTimes(1);

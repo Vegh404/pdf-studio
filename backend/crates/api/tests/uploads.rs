@@ -10,13 +10,9 @@ use axum::{
     body::{Body, Bytes},
     http::{Method, Request, StatusCode, header},
 };
-use common::{Client, TestApp};
+use common::{Client, PDF, PDF_MIME, TestApp, age_job};
 use futures_util::{StreamExt, stream};
 use sqlx::PgPool;
-use uuid::Uuid;
-
-const PDF: &[u8] = b"%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
-const PDF_MIME: &str = "application/pdf";
 
 fn ooxml(part: &str) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -27,30 +23,6 @@ fn ooxml(part: &str) -> Vec<u8> {
         zip.write_all(b"<x/>").unwrap();
     }
     zip.finish().unwrap().into_inner()
-}
-
-/// Memundurkan waktu job tanpa mematikan aturan expiry selain trigger untuk satu transaksi.
-async fn age_job(pool: &PgPool, client: &Client, minutes: i32) {
-    let id = Uuid::parse_str(&client.id).unwrap();
-    let mut tx = pool.begin().await.unwrap();
-    sqlx::query("SET LOCAL session_replication_role = replica")
-        .execute(&mut *tx)
-        .await
-        .unwrap();
-    for sql in [
-        "UPDATE processing_jobs SET first_upload_at = first_upload_at - make_interval(mins => $2),
-             expires_at = expires_at - make_interval(mins => $2),
-             abandon_at = abandon_at - make_interval(mins => $2) WHERE id = $1",
-        "UPDATE job_files SET expires_at = expires_at - make_interval(mins => $2) WHERE job_id = $1",
-    ] {
-        sqlx::query(sql)
-            .bind(id)
-            .bind(minutes)
-            .execute(&mut *tx)
-            .await
-            .unwrap();
-    }
-    tx.commit().await.unwrap();
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -143,7 +115,7 @@ async fn unknown_tools_and_malformed_requests_are_rejected(pool: PgPool) {
     app.send(post("{"))
         .await
         .assert_error(StatusCode::BAD_REQUEST, "INVALID_REQUEST");
-    assert_eq!(std::fs::read_dir(&app.root).unwrap().count(), 0);
+    assert_eq!(app.workspaces(), 0);
 
     let client = app.create_job("merge").await;
     let two = "--batas\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.pdf\"\r\n\r\n\

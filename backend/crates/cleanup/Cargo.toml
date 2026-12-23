@@ -1,0 +1,15 @@
+[package]
+name = "pdf-studio-cleanup"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+dotenvy.workspace = true
+pdf-studio-core.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

@@ -1,4 +1,6 @@
-//! Utilitas proses yang berjalan lama. Antrean pemrosesan ditambahkan bersama tool pertama.
+//! Utilitas proses yang berjalan lama.
+
+pub mod tasks;
 
 /// Selesai ketika proses diminta berhenti (Ctrl+C, atau SIGTERM di Linux).
 pub async fn shutdown_signal() {

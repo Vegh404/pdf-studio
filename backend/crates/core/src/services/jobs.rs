@@ -45,7 +45,7 @@ pub async fn authorize(pool: &PgPool, id: Uuid, token: &JobToken) -> Result<Job,
     Ok(job)
 }
 
-fn ensure_active(job: &Job) -> Result<(), AppError> {
+pub(crate) fn ensure_active(job: &Job) -> Result<(), AppError> {
     if is_expired(job.deadline, job.server_time)
         || matches!(job.status.as_str(), "expired" | "cleaning" | "cleaned")
     {

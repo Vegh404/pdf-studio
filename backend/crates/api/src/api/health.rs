@@ -1,5 +1,8 @@
 use axum::{Json, extract::State, http::StatusCode};
-use pdf_studio_core::services;
+use pdf_studio_core::{
+    cleanup::worker::{self, CleanupHealth},
+    services,
+};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -59,4 +62,41 @@ pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Ready>) {
             )
         }
     }
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CleanupStatus {
+    Up,
+    /// Worker berjalan, tetapi ada file yang terlambat dihapus.
+    Degraded,
+    Down,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Cleanup {
+    pub status: CleanupStatus,
+}
+
+/// Kondisi penghapusan otomatis, untuk monitoring. Rincian jumlah hanya ada di log.
+#[utoipa::path(
+    get,
+    path = "/api/health/cleanup",
+    responses((status = 200, body = Cleanup), (status = 503, body = Cleanup))
+)]
+pub async fn cleanup(State(state): State<AppState>) -> (StatusCode, Json<Cleanup>) {
+    let status = match worker::health(&state.pool, state.config.cleanup_interval).await {
+        Ok(CleanupHealth::Up) => CleanupStatus::Up,
+        Ok(CleanupHealth::Degraded) => CleanupStatus::Degraded,
+        Ok(CleanupHealth::Down) => CleanupStatus::Down,
+        Err(error) => {
+            tracing::warn!(detail = %error, "cleanup health check failed");
+            CleanupStatus::Down
+        }
+    };
+    let code = match status {
+        CleanupStatus::Up => StatusCode::OK,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
+    };
+    (code, Json(Cleanup { status }))
 }

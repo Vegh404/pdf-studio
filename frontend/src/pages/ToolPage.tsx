@@ -43,8 +43,7 @@ export function ToolPage() {
       {tool.status === 'upload_only' && (
         <p className="mt-6 rounded-2xl bg-edit/12 px-5 py-4 leading-relaxed">
           <strong>Baru tahap unggah.</strong> File bisa diunggah dan diunduh kembali, tetapi belum
-          bisa diproses. Penghapusan otomatis dari penyimpanan juga belum aktif, jadi jangan pakai
-          dokumen penting.
+          bisa diproses.
         </p>
       )}
       <div className="mt-6">

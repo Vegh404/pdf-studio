@@ -13,7 +13,12 @@ Semua perintah dimulai dari folder proyek di PowerShell.
 cd backend
 cargo run -p pdf-studio-api
 
-# 3. Frontend, di jendela kedua
+# 3. Worker cleanup, di jendela kedua
+. .\scripts\env.ps1
+cd backend
+cargo run -p pdf-studio-cleanup
+
+# 4. Frontend, di jendela ketiga
 cd frontend
 npm install
 npm run dev
@@ -25,6 +30,7 @@ Buka <http://localhost:5173>. Frontend meneruskan `/api` ke `http://127.0.0.1:80
 |---|---|
 | `/api/health` | Proses API hidup |
 | `/api/health/ready` | API dan database siap; `503` jika database mati |
+| `/api/health/cleanup` | Penghapusan otomatis: `up`, `degraded`, atau `down` |
 | `/api/tools` | Daftar tool dan batas |
 | `/api/openapi.json` | Dokumentasi OpenAPI |
 
@@ -36,7 +42,20 @@ Hentikan API dan frontend dengan Ctrl+C, lalu `.\scripts\db.ps1 stop`. Database 
 2. `POST /api/jobs/{id}/files` menerima satu file per request dalam field multipart `file`. File pertama yang diterima memulai masa simpan 30 menit.
 3. `GET /api/jobs/{id}` mengembalikan status, daftar file, dan waktu kedaluwarsa. `GET /api/jobs/{id}/download/{file_id}` mengunduh file.
 
-Isi file, ekstensi, dan Content-Type harus cocok. Setelah masa simpan habis, semua endpoint job menjawab `410`. **Penghapusan fisik otomatis belum ada**, jadi file job yang kedaluwarsa atau dibatalkan masih tersisa di `STORAGE_ROOT`.
+Isi file, ekstensi, dan Content-Type harus cocok. Setelah masa simpan habis, semua endpoint job menjawab `410`, atau `404` begitu job selesai dibersihkan.
+
+## Penghapusan otomatis
+
+API menutup akses tepat waktu, tetapi **file hanya terhapus dari disk jika `pdf-studio-cleanup` berjalan**. Worker ini memeriksa database setiap `CLEANUP_INTERVAL_SECS` dan langsung saat dinyalakan.
+
+- Boleh ada lebih dari satu worker. Jika satu mati di tengah penghapusan, job itu diambil alih setelah 5 menit.
+- Penghapusan yang gagal dicoba lagi setelah 30 detik, lalu dengan jeda yang bertambah sampai 15 menit.
+- Job yang dokumennya masih diproses baru dihapus setelah prosesnya berhenti atau lease-nya habis.
+- Job baru ditandai `cleaned` setelah foldernya dipastikan hilang. Yang tersisa hanya catatan anonim selama 30 hari.
+- Folder job tanpa catatan aktif dihapus setelah berumur 60 menit.
+- File `.pdf-studio-storage` menandai root yang benar. Tanpa file itu, worker menolak bekerja supaya volume yang lepas tidak dikira sudah bersih.
+
+Untuk monitoring, pantau `/api/health/cleanup` (`503` jika bermasalah) dan log yang memiliki field `alert`.
 
 ## Konfigurasi
 

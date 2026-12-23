@@ -1032,6 +1032,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf-studio-cleanup"
+version = "0.1.0"
+dependencies = [
+ "dotenvy",
+ "pdf-studio-core",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "pdf-studio-core"
 version = "0.1.0"
 dependencies = [
@@ -1044,6 +1054,7 @@ dependencies = [
  "sqlx",
  "thiserror",
  "tokio",
+ "tokio-util",
  "tracing",
  "tracing-subscriber",
  "utoipa",

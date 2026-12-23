@@ -33,6 +33,7 @@ pub struct Config {
     pub max_job_bytes: u64,
     pub upload_timeout: Duration,
     pub max_concurrent_uploads: usize,
+    pub cleanup_interval: Duration,
     pub retention: Retention,
     pub cors_allowed_origins: Vec<String>,
     pub log_format: LogFormat,
@@ -194,6 +195,7 @@ impl Config {
             max_job_bytes: max_job_mb * 1024 * 1024,
             upload_timeout: Duration::from_secs(r.in_range("UPLOAD_TIMEOUT_SECS", 300, 1, 1500)),
             max_concurrent_uploads: r.in_range("MAX_CONCURRENT_UPLOADS", 8, 1, 256),
+            cleanup_interval: Duration::from_secs(r.in_range("CLEANUP_INTERVAL_SECS", 60, 1, 300)),
             retention: match retention {
                 Some(value) => value,
                 None => return Err(ConfigError(r.problems)),

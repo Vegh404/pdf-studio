@@ -1,4 +1,6 @@
-//! Aturan retensi file.
+//! Aturan retensi file dan worker yang menghapusnya.
+
+pub mod worker;
 
 use chrono::{DateTime, TimeDelta, Utc};
 

@@ -28,6 +28,7 @@ const JSON_BODY_LIMIT: usize = 16 * 1024;
     paths(
         health::live,
         health::ready,
+        health::cleanup,
         tools::list,
         jobs::create,
         jobs::show,
@@ -51,6 +52,7 @@ pub fn router(config: &Config) -> Router<AppState> {
     Router::new()
         .route("/health", get(health::live))
         .route("/health/ready", get(health::ready))
+        .route("/health/cleanup", get(health::cleanup))
         .route("/tools", get(tools::list))
         .route("/openapi.json", get(openapi))
         .route("/jobs", post(jobs::create))

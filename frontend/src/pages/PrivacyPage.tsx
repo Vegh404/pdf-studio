@@ -5,7 +5,11 @@ const RULES = [
   },
   {
     title: 'Akses ditutup tepat waktu',
-    body: 'Begitu 30 menit lewat, file tidak bisa dibuka lagi. Penghapusan dari penyimpanan dilakukan oleh proses terpisah.',
+    body: 'Begitu 30 menit lewat, file tidak bisa dibuka lagi. Proses terpisah lalu menghapusnya dari penyimpanan, biasanya dalam beberapa menit, dan mencoba lagi jika gagal.',
+  },
+  {
+    title: 'Yang tersisa hanya catatan anonim',
+    body: 'Nama file dan kunci akses ikut dihapus. Kami menyimpan jenis tool, jumlah, ukuran, dan waktu proses selama 30 hari untuk statistik.',
   },
   {
     title: 'Hanya pemegang akses yang bisa membuka',
@@ -20,8 +24,7 @@ export function PrivacyPage() {
         Privasi dan masa simpan file
       </h1>
       <p className="mt-4 leading-relaxed text-muted">
-        PDF Studio masih dalam pengembangan. Jangan mengunggah dokumen penting dulu: akses ke file
-        ditutup setelah 30 menit, tetapi penghapusan otomatis dari penyimpanan belum aktif.
+        Semua file dan hasilnya dihapus otomatis setelah 30 menit. Begini cara kerjanya.
       </p>
       <dl className="mt-10 space-y-8">
         {RULES.map(({ title, body }) => (
