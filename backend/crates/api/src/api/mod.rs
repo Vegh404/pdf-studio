@@ -1,6 +1,7 @@
 //! Endpoint publik.
 
 mod access;
+mod fonts;
 mod health;
 mod jobs;
 mod tools;
@@ -18,8 +19,8 @@ use crate::AppState;
 /// Ruang untuk header multipart di atas batas ukuran file.
 const MULTIPART_OVERHEAD: u64 = 64 * 1024;
 const JSON_BODY_LIMIT: usize = 16 * 1024;
-/// Cukup untuk menyebut setiap halaman dokumen satu per satu.
-const OPTIONS_BODY_LIMIT: usize = 1024 * 1024;
+/// Cukup untuk goresan tangan dan teks di setiap halaman dokumen besar.
+const OPTIONS_BODY_LIMIT: usize = 3 * 1024 * 1024;
 
 #[derive(OpenApi)]
 #[openapi(
@@ -33,11 +34,13 @@ const OPTIONS_BODY_LIMIT: usize = 1024 * 1024;
         health::cleanup,
         health::processing,
         tools::list,
+        fonts::show,
         jobs::create,
         jobs::show,
         jobs::cancel,
         jobs::list_files,
         jobs::upload,
+        jobs::upload_image,
         jobs::remove_file,
         jobs::process,
         jobs::download
@@ -59,6 +62,7 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route("/health/cleanup", get(health::cleanup))
         .route("/health/processing", get(health::processing))
         .route("/tools", get(tools::list))
+        .route("/fonts/{id}", get(fonts::show))
         .route("/openapi.json", get(openapi))
         .route("/jobs", post(jobs::create))
         .route("/jobs/{job_id}", get(jobs::show).delete(jobs::cancel))
@@ -68,6 +72,10 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route(
             "/jobs/{job_id}/files",
             get(jobs::list_files).post(jobs::upload).layer(upload_limit),
+        )
+        .route(
+            "/jobs/{job_id}/images",
+            post(jobs::upload_image).layer(upload_limit),
         )
         .route(
             "/jobs/{job_id}/process",

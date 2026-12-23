@@ -163,6 +163,21 @@ fn jpeg_channels(content: &[u8]) -> Option<u8> {
     }
 }
 
+/// Menambahkan gambar ke dokumen yang sudah ada, tegak menurut data EXIF-nya.
+pub fn embed(document: &mut Document, content: Vec<u8>) -> Result<ObjectId> {
+    let picture = prepare(content)?;
+    Ok(add_image(document, picture))
+}
+
+fn add_image(document: &mut Document, picture: Prepared) -> ObjectId {
+    let mut image = picture.image;
+    if let Some(mask) = picture.mask {
+        let mask = document.add_object(mask);
+        image.dict.set("SMask", mask);
+    }
+    document.add_object(image)
+}
+
 fn add_page(document: &mut Document, tree: ObjectId, picture: Prepared, a4: bool) -> ObjectId {
     let (width, height) = (picture.width as f32, picture.height as f32);
     let (page, scale) = if a4 {
@@ -179,12 +194,7 @@ fn add_page(document: &mut Document, tree: ObjectId, picture: Prepared, a4: bool
     let (w, h) = (width * scale, height * scale);
     let (x, y) = ((page.0 - w) / 2.0, (page.1 - h) / 2.0);
 
-    let mut image = picture.image;
-    if let Some(mask) = picture.mask {
-        let mask = document.add_object(mask);
-        image.dict.set("SMask", mask);
-    }
-    let image = document.add_object(image);
+    let image = add_image(document, picture);
     let draw = format!("q {w:.3} 0 0 {h:.3} {x:.3} {y:.3} cm /Gambar Do Q");
     let content = document.add_object(Stream::new(dictionary! {}, draw.into_bytes()));
     document.add_object(dictionary! {

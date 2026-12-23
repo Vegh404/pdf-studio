@@ -95,17 +95,24 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
       {tool.status === 'available' && (
         <ProcessPanel
           toolId={tool.id}
+          jobId={job.jobId}
           limits={limits}
           items={job.items}
           sourceOf={sourceOf}
           busy={process.busy}
           queued={process.queued}
+          progress={process.progress}
           error={process.error}
           onRun={process.start}
         />
       )}
       {job.jobId && !process.busy && (
-        <Results toolId={tool.id} jobId={job.jobId} files={process.results} />
+        <Results
+          toolId={tool.id}
+          jobId={job.jobId}
+          files={process.results}
+          report={process.report}
+        />
       )}
 
       <p className="mt-4 leading-relaxed text-muted">

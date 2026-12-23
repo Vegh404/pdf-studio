@@ -7,6 +7,9 @@ use crate::{
     models::{Job, JobFile},
 };
 
+/// Isi editan disimpan sebagai file di workspace, bukan di database.
+pub const EDITS_MIME: &str = "application/json";
+
 pub async fn insert(
     pool: &PgPool,
     id: Uuid,
@@ -31,9 +34,13 @@ pub async fn find_by_token(
     token_hash: &[u8],
 ) -> Result<Option<Job>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT id, tool_type, status, error_code, error_message, error_params, created_at, expires_at,
-                COALESCE(expires_at, abandon_at) AS deadline, clock_timestamp() AS server_time
-         FROM processing_jobs WHERE id = $1 AND access_token_hash = $2",
+        "SELECT j.id, tool_type, j.status, error_code, error_message, error_params, j.created_at,
+                expires_at, COALESCE(expires_at, abandon_at) AS deadline,
+                clock_timestamp() AS server_time, t.progress, t.report
+         FROM processing_jobs j LEFT JOIN LATERAL (
+             SELECT progress, report FROM job_tasks WHERE job_id = j.id
+             ORDER BY created_at DESC LIMIT 1) t ON true
+         WHERE j.id = $1 AND access_token_hash = $2",
     )
     .bind(id)
     .bind(token_hash)
@@ -90,18 +97,35 @@ pub async fn cancel(tx: &mut PgConnection, id: Uuid) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Jumlah dan total ukuran file input.
-pub async fn input_usage(tx: &mut PgConnection, job_id: Uuid) -> Result<(i64, i64), AppError> {
+/// Jumlah file dengan peran ini, dan total ukuran semua unggahan.
+pub async fn usage(
+    tx: &mut PgConnection,
+    job_id: Uuid,
+    role: Role,
+) -> Result<(i64, i64), AppError> {
     Ok(sqlx::query_as(
-        "SELECT count(*), COALESCE(sum(size_bytes), 0)::bigint
-         FROM job_files WHERE job_id = $1 AND file_role = 'input'",
+        "SELECT count(*) FILTER (WHERE file_role = $2),
+                COALESCE(sum(size_bytes) FILTER (WHERE file_role IN ('input', 'intermediate')), 0)
+                    ::bigint
+         FROM job_files WHERE job_id = $1",
     )
     .bind(job_id)
+    .bind(role)
     .fetch_one(tx)
     .await?)
 }
 
+/// Peran file yang dikirim pengguna.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum Role {
+    Input,
+    /// Bahan editor: gambar sisipan dan isi editan. Tidak tampil di daftar file.
+    Intermediate,
+}
+
 pub struct NewInput<'a> {
+    pub role: Role,
     pub original_name: &'a str,
     pub internal_name: &'a str,
     pub relative_path: &'a str,
@@ -119,7 +143,7 @@ pub async fn insert_input(
                                 size_bytes, sort_order, file_role, expires_at)
          SELECT id, $2, $3, $4, $5, $6,
                 (SELECT COALESCE(max(sort_order) + 1, 0) FROM job_files WHERE job_id = $1),
-                'input', expires_at
+                $7, expires_at
          FROM processing_jobs WHERE id = $1
          RETURNING id, original_name, relative_path, mime_type, size_bytes, page_count, file_role,
                 created_at",
@@ -130,6 +154,7 @@ pub async fn insert_input(
     .bind(file.relative_path)
     .bind(file.mime_type)
     .bind(file.size_bytes)
+    .bind(file.role)
     .fetch_one(tx)
     .await?)
 }
@@ -178,6 +203,18 @@ pub async fn inputs(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<JobFile>,
     .await?)
 }
 
+/// Bahan editor milik job: gambar sisipan dan isi editan.
+pub async fn materials(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<JobFile>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT id, original_name, relative_path, mime_type, size_bytes, page_count, file_role,
+                created_at
+         FROM job_files WHERE job_id = $1 AND file_role = 'intermediate'",
+    )
+    .bind(job_id)
+    .fetch_all(tx)
+    .await?)
+}
+
 /// `order` berisi semua file input dalam urutan baru.
 pub async fn reorder_inputs(
     tx: &mut PgConnection,
@@ -205,12 +242,16 @@ pub async fn set_page_count(pool: &PgPool, file_id: Uuid, pages: u32) -> Result<
     Ok(())
 }
 
-/// Menghapus catatan hasil proses sebelumnya dan mengembalikan path filenya.
+/// Menghapus catatan hasil dan isi editan dari proses sebelumnya, lalu mengembalikan path filenya.
 pub async fn delete_results(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<String>, AppError> {
     Ok(sqlx::query_scalar(
-        "DELETE FROM job_files WHERE job_id = $1 AND file_role <> 'input' RETURNING relative_path",
+        "DELETE FROM job_files
+         WHERE job_id = $1 AND (file_role IN ('output', 'archive')
+                                OR (file_role = 'intermediate' AND mime_type = $2))
+         RETURNING relative_path",
     )
     .bind(job_id)
+    .bind(EDITS_MIME)
     .fetch_all(tx)
     .await?)
 }

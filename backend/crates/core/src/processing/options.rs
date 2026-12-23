@@ -6,14 +6,16 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::edit::{self, PageEdit};
 use crate::errors::AppError;
 
 /// Batas jumlah file hasil dari satu proses.
 pub const MAX_OUTPUT_FILES: u32 = 500;
+const MAX_OCR_LANGUAGES: usize = 3;
 const MIN_DPI: u16 = 72;
 const MAX_DPI: u16 = 300;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProcessOptions {
     Merge {
@@ -59,6 +61,14 @@ pub enum ProcessOptions {
         /// Kosong berarti semua halaman.
         #[serde(default)]
         ranges: Vec<PageRange>,
+    },
+    Edit {
+        /// Halaman yang dipertahankan, dalam urutan aslinya.
+        pages: Vec<PageEdit>,
+    },
+    Ocr {
+        /// Kode bahasa Tesseract yang terpasang, misalnya `ind` dan `eng`.
+        languages: Vec<String>,
     },
 }
 
@@ -159,6 +169,8 @@ impl ProcessOptions {
             Self::PdfToPptx {} => "pdf-to-pptx",
             Self::ImageToPdf { .. } => "image-to-pdf",
             Self::PdfToImage { .. } => "pdf-to-image",
+            Self::Edit { .. } => "edit",
+            Self::Ocr { .. } => "ocr",
         }
     }
 
@@ -216,6 +228,20 @@ impl ProcessOptions {
                 }
                 if !ranges.is_empty() {
                     check_ranges(ranges, max_pages)?;
+                }
+            }
+            Self::Edit { pages } => edit::validate(pages, max_pages)?,
+            Self::Ocr { languages } => {
+                // Kode ini menjadi argumen program dan nama file, jadi bentuknya dibatasi ketat.
+                let safe = |code: &String| {
+                    (3..=16).contains(&code.len())
+                        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                };
+                if languages.is_empty()
+                    || languages.len() > MAX_OCR_LANGUAGES
+                    || !languages.iter().all(safe)
+                {
+                    return Err(AppError::InvalidOptions("Pilih satu sampai tiga bahasa."));
                 }
             }
             Self::Merge { .. }
@@ -341,6 +367,28 @@ mod tests {
             check(json!({"tool": "image-to-pdf", "file_ids": [], "page_size": "a4"})),
             Err("NOT_ENOUGH_FILES")
         );
+        let edit = |pages| check(json!({"tool": "edit", "pages": pages}));
+        let text = |x, color| {
+            json!([{"page": 1, "objects": [
+            {"type": "text", "x": x, "y": 1, "text": "a", "size": 12, "color": color}]}])
+        };
+        assert_eq!(edit(text(json!(5), "#1d4ed8")), Ok(()));
+        assert_eq!(edit(text(json!(1e39), "#1d4ed8")), Err("INVALID_OPTIONS"));
+        assert_eq!(edit(text(json!(5), "red")), Err("PARSE"));
+        assert_eq!(edit(json!([])), Err("INVALID_OPTIONS"));
+        assert_eq!(
+            edit(json!([{"page": 2}, {"page": 1}])),
+            Err("INVALID_OPTIONS")
+        );
+        assert_eq!(
+            edit(json!([{"page": 1}, {"page": 1}])),
+            Err("INVALID_OPTIONS")
+        );
+        let ocr = |languages| check(json!({"tool": "ocr", "languages": languages}));
+        assert_eq!(ocr(json!(["ind", "eng"])), Ok(()));
+        assert_eq!(ocr(json!([])), Err("INVALID_OPTIONS"));
+        assert_eq!(ocr(json!(["../eng"])), Err("INVALID_OPTIONS"));
+        assert_eq!(ocr(json!(["-psm"])), Err("INVALID_OPTIONS"));
         assert_eq!(check(json!({"tool": "docx-to-pdf"})), Ok(()));
         assert_eq!(
             check(json!({"tool": "docx-to-pdf", "filter": "x"})),
@@ -368,6 +416,10 @@ mod tests {
                 format: ImageFormat::Jpeg,
                 dpi: 150,
                 ranges: vec![],
+            },
+            ProcessOptions::Edit { pages: vec![] },
+            ProcessOptions::Ocr {
+                languages: vec!["ind".into()],
             },
         ] {
             let stored = serde_json::to_value(&options).unwrap();

@@ -1,11 +1,13 @@
 //! Menjalankan engine sebagai proses anak yang dibatasi waktu, ruang disk, dan bisa dihentikan.
 
 mod convert;
+mod edit;
 pub mod images;
 mod office;
 pub mod qpdf;
 
 pub use convert::OfficeKind;
+pub use edit::{Geometry, Prepared, Recognized};
 
 use std::{
     ffi::OsStr,
@@ -32,6 +34,8 @@ pub struct Engine {
     qpdf: PathBuf,
     soffice: PathBuf,
     pdfium: PathBuf,
+    tesseract: PathBuf,
+    tessdata: PathBuf,
     /// Program ini sendiri, untuk pekerjaan Rust yang harus terisolasi.
     own_exe: PathBuf,
 }
@@ -42,6 +46,8 @@ impl Engine {
             qpdf: config.qpdf_path.clone(),
             soffice: config.soffice_path.clone(),
             pdfium: config.pdfium_path.clone(),
+            tesseract: config.tesseract_path.clone(),
+            tessdata: config.tessdata_path.clone(),
             own_exe: own_exe.to_owned(),
         }
     }
@@ -62,9 +68,26 @@ impl Engine {
         [
             (&self.soffice, "SOFFICE_PATH"),
             (&self.pdfium, "PDFIUM_PATH"),
+            (&self.tesseract, "TESSERACT_PATH"),
+            (&self.tessdata.join("pdf.ttf"), "TESSDATA_PATH"),
         ]
         .into_iter()
         .find_map(|(path, name)| (!path.is_file()).then_some(name))
+    }
+
+    /// Bahasa OCR yang terpasang. `osd` dipakai untuk orientasi, bukan bahasa.
+    pub fn ocr_languages(&self) -> Vec<String> {
+        let mut languages: Vec<String> = std::fs::read_dir(&self.tessdata)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.ok()?.file_name().into_string().ok()?;
+                name.strip_suffix(".traineddata").map(str::to_owned)
+            })
+            .filter(|language| language != "osd")
+            .collect();
+        languages.sort();
+        languages
     }
 
     pub fn start<'a>(
@@ -146,6 +169,8 @@ impl Run<'_> {
         command
             .args(args)
             .env_clear()
+            // Halaman OCR sudah dibagi ke beberapa proses; tanpa ini mereka berebut CPU.
+            .env("OMP_THREAD_LIMIT", "1")
             .current_dir(temp.unwrap_or(self.scratch.dir()))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

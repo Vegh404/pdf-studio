@@ -9,7 +9,7 @@ use std::time::Duration;
 use pdf_studio_core::{
     config::Config,
     errors::AppError,
-    repositories::cleanup::heartbeat,
+    repositories::{cleanup::heartbeat, report_ocr_languages},
     storage::JobStorage,
     workers::{
         PROCESSING_WORKER,
@@ -32,6 +32,9 @@ pub struct Limits {
     pub max_pages: u32,
     /// Batas ruang disk satu proses, termasuk file perantara dan ZIP.
     pub max_scratch_bytes: u64,
+    pub ocr_timeout: Duration,
+    pub ocr_max_pages: u32,
+    pub ocr_parallel_pages: usize,
 }
 
 pub struct Processor {
@@ -53,6 +56,9 @@ impl Processor {
                 timeout: config.process_timeout,
                 max_pages: config.max_pages_per_job,
                 max_scratch_bytes: config.max_job_bytes * 3,
+                ocr_timeout: config.ocr_timeout,
+                ocr_max_pages: config.ocr_max_pages,
+                ocr_parallel_pages: config.ocr_parallel_pages,
             },
         }
     }
@@ -88,9 +94,12 @@ impl Processor {
         loop {
             ticks.tick().await;
             let healthy = self.storage.verify().await.is_ok();
-            if let Err(error) =
-                heartbeat(&self.pool, self.tasks.id(), PROCESSING_WORKER, healthy).await
-            {
+            let languages = self.engine.ocr_languages();
+            let report = async {
+                heartbeat(&self.pool, self.tasks.id(), PROCESSING_WORKER, healthy).await?;
+                report_ocr_languages(&self.pool, self.tasks.id(), &languages).await
+            };
+            if let Err(error) = report.await {
                 tracing::error!(alert = "processing_heartbeat_failed", detail = %error);
             }
         }
@@ -104,14 +113,18 @@ impl Processor {
         let started = Instant::now();
         // Dibuang setelah hasil didaftarkan, sehingga file perantara tidak pernah tertinggal.
         let scratch = self.storage.scratch(task.job_id);
+        let mut limits = self.limits;
+        if task.tool_type == "ocr" {
+            limits.timeout = limits.ocr_timeout;
+        }
         let outcome = self
             .tasks
             .run(&task, |cancel| {
                 let work = Work {
                     pool: &self.pool,
                     storage: &self.storage,
-                    run: self.engine.start(&scratch, self.limits, cancel),
-                    max_pages: self.limits.max_pages,
+                    run: self.engine.start(&scratch, limits, cancel),
+                    limits,
                     language: task.language,
                 };
                 work.process(&task)

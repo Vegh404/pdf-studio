@@ -26,6 +26,17 @@ export function parseRanges(text: string, pages: number): Parsed {
 
 export const rangeLabel = ({ from, to }: PageRange) => (from === to ? `${from}` : `${from}–${to}`);
 
+/** Meringkas nomor halaman terurut, misalnya [1, 2, 3, 7] menjadi "1–3, 7". */
+export function formatRanges(pages: number[]) {
+  const ranges: PageRange[] = [];
+  for (const page of pages) {
+    const last = ranges.at(-1);
+    if (last?.to === page - 1) last.to = page;
+    else ranges.push({ from: page, to: page });
+  }
+  return ranges.map(rangeLabel).join(', ');
+}
+
 export const countPages = (ranges: PageRange[]) =>
   ranges.reduce((total, { from, to }) => total + to - from + 1, 0);
 

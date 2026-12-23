@@ -124,7 +124,7 @@ impl Run<'_> {
     }
 }
 
-fn check(finished: &Finished, action: &str) -> Result<(), AppError> {
+pub(super) fn check(finished: &Finished, action: &str) -> Result<(), AppError> {
     if finished.status.success() {
         return Ok(());
     }
@@ -134,6 +134,7 @@ fn check(finished: &Finished, action: &str) -> Result<(), AppError> {
         Some(Refusal::NeedsOcr) => AppError::NeedsOcr,
         Some(Refusal::NoTables) => AppError::NoTables,
         Some(Refusal::ImageTooLarge) => AppError::ImageTooLarge,
+        Some(Refusal::UnsupportedText) => AppError::UnsupportedText,
         None => AppError::ProcessingFailed(format!("{action}: {code:?}")),
     })
 }

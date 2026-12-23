@@ -17,9 +17,10 @@ use pdf_studio_core::{
     config::AppEnv,
     errors::{AppError, ErrorParams},
     language::Language,
-    models::{Job, JobFile},
+    models::{Job, JobFile, OcrReport},
     processing::options::ProcessOptions,
-    repositories, services,
+    repositories,
+    services::{self, jobs::Purpose},
     storage::ReceivedFile,
 };
 use serde::{Deserialize, Serialize};
@@ -53,6 +54,10 @@ pub struct JobView {
     /// Kosong sampai file pertama diterima.
     expires_at: Option<DateTime<Utc>>,
     server_time: DateTime<Utc>,
+    /// Persen; hanya terisi selama status `processing`.
+    progress: Option<i16>,
+    /// Mutu hasil OCR, setelah selesai.
+    report: Option<OcrReport>,
     /// Hanya terisi saat status `failed`.
     error: Option<JobError>,
 }
@@ -76,7 +81,11 @@ impl From<Job> for JobView {
             }),
             _ => None,
         };
+        let progress = job.progress.filter(|_| job.status == "processing");
+        let report = job.report.filter(|_| job.status == "completed");
         Self {
+            progress,
+            report: report.map(|Stored(report)| report),
             id: job.id,
             tool: job.tool_type,
             status: job.status,
@@ -218,6 +227,38 @@ pub async fn upload(
     access: JobAccess,
     form: Result<Multipart, MultipartRejection>,
 ) -> Result<(StatusCode, Json<Uploaded>), ApiError> {
+    store(state, access, Purpose::Input, form).await
+}
+
+/// Mengunggah gambar JPG atau PNG untuk disisipkan lewat editor. ID-nya dipakai di opsi `edit`.
+#[utoipa::path(
+    post,
+    path = "/api/jobs/{job_id}/images",
+    params(("job_id" = Uuid, Path)),
+    request_body(content = UploadForm, content_type = "multipart/form-data"),
+    responses(
+        (status = 201, body = Uploaded),
+        (status = 404, description = "Bukan job editor", body = ErrorResponse),
+        (status = 409, body = ErrorResponse),
+        (status = 410, body = ErrorResponse),
+        (status = 413, body = ErrorResponse),
+        (status = 415, body = ErrorResponse)
+    )
+)]
+pub async fn upload_image(
+    State(state): State<AppState>,
+    access: JobAccess,
+    form: Result<Multipart, MultipartRejection>,
+) -> Result<(StatusCode, Json<Uploaded>), ApiError> {
+    store(state, access, Purpose::EditorImage, form).await
+}
+
+async fn store(
+    state: AppState,
+    access: JobAccess,
+    purpose: Purpose,
+    form: Result<Multipart, MultipartRejection>,
+) -> Result<(StatusCode, Json<Uploaded>), ApiError> {
     let form = form.map_err(|_| AppError::InvalidRequest)?;
     if !access.job.accepts_changes() {
         return Err(AppError::JobLocked.into());
@@ -240,11 +281,12 @@ pub async fn upload(
             AppError::UploadTimeout
         }
     })??;
-    let (job, file) = services::jobs::add_input(
+    let (job, file) = services::jobs::add_file(
         &state.pool,
         &state.storage,
         &state.config,
         &access.job,
+        purpose,
         received.file,
         &received.name,
         received.content_type,

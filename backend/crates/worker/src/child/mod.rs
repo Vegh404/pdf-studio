@@ -3,13 +3,16 @@
 //! Proses anak tidak menerima konfigurasi atau akses database, dan hanya melapor lewat kode keluar.
 
 mod docx;
+mod edit;
 mod extract;
 mod layout;
 mod numbers;
+mod ocr;
 mod ooxml;
 mod pictures;
 mod pptx;
 mod render;
+mod stamp;
 mod xlsx;
 
 use std::{ffi::OsString, fmt, path::Path, process::ExitCode};
@@ -26,14 +29,17 @@ pub enum Refusal {
     NeedsOcr,
     NoTables,
     ImageTooLarge,
+    /// Font editor tidak punya huruf yang dipakai.
+    UnsupportedText,
 }
 
 impl Refusal {
-    const ALL: [(Self, u8); 4] = [
+    const ALL: [(Self, u8); 5] = [
         (Self::Corrupt, 10),
         (Self::NeedsOcr, 11),
         (Self::NoTables, 12),
         (Self::ImageTooLarge, 13),
+        (Self::UnsupportedText, 14),
     ];
 
     pub fn from_code(code: i32) -> Option<Self> {
@@ -61,6 +67,9 @@ impl std::error::Error for Refusal {}
 pub const RENDER_PAGES: &str = "render-pages";
 pub const IMAGES_TO_PDF: &str = "images-to-pdf";
 pub const PDF_TO_OFFICE: &str = "pdf-to-office";
+pub const EDIT_PAGES: &str = "edit-pages";
+pub const OCR_PAGE: &str = "ocr-page";
+pub const OCR_MERGE: &str = "ocr-merge";
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -72,6 +81,9 @@ pub fn dispatch(args: &[OsString]) -> Option<ExitCode> {
         RENDER_PAGES => render::run(rest),
         IMAGES_TO_PDF => pictures::run(rest),
         PDF_TO_OFFICE => to_office(rest),
+        EDIT_PAGES => edit::run(rest),
+        OCR_PAGE => ocr::prepare(rest),
+        OCR_MERGE => ocr::merge(rest),
         _ => return None,
     };
     Some(match result {

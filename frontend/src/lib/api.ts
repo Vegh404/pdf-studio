@@ -21,6 +21,9 @@ export interface Limits {
   retention_minutes: number;
   max_pages_per_job: number;
   max_output_files: number;
+  ocr_max_pages: number;
+  /** Kode bahasa Tesseract yang terpasang. Kosong jika pekerja sedang tidak aktif. */
+  ocr_languages: string[];
 }
 
 export interface ToolList {
@@ -40,12 +43,26 @@ export interface ErrorDetail {
   params?: ErrorParams | undefined;
 }
 
+/** Nomor halaman dimulai dari 1. */
+export interface OcrReport {
+  pages: number;
+  /** Rata-rata keyakinan, 0 sampai 100. */
+  confidence: number | null;
+  low: number[];
+  empty: number[];
+  kept: number[];
+  straightened: number[];
+}
+
 export interface Job {
   id: string;
   tool: string;
   status: string;
   expires_at: string | null;
   server_time: string;
+  /** Persen; hanya untuk proses yang bisa mengukurnya. */
+  progress: number | null;
+  report: OcrReport | null;
   error: ErrorDetail | null;
 }
 
@@ -73,7 +90,44 @@ export type NumberFormat = 'auto' | 'indonesian' | 'english';
 export type PageSize = 'fit' | 'a4';
 export type ImageFormat = 'jpeg' | 'png';
 
+interface Placed {
+  x: number;
+  y: number;
+}
+
+/** Koordinat dalam point dari kiri atas halaman asli, sebelum diputar editor. */
+export type EditObject =
+  | (Placed & {
+      type: 'text';
+      angle: number;
+      text: string;
+      size: number;
+      font: 'sans' | 'serif' | 'mono';
+      bold: boolean;
+      color: string;
+      opacity: number;
+    })
+  | (Placed & {
+      type: 'image';
+      angle: number;
+      width: number;
+      height: number;
+      file_id: string;
+      opacity: number;
+    })
+  | (Placed & { type: 'rect'; width: number; height: number; color: string; multiply: boolean })
+  | { type: 'ink'; strokes: [number, number][][]; width: number; color: string; opacity: number };
+
+export interface PageEdit {
+  page: number;
+  rotate: number;
+  crop?: Placed & { width: number; height: number };
+  objects: EditObject[];
+}
+
 export type ProcessOptions =
+  | { tool: 'edit'; pages: PageEdit[] }
+  | { tool: 'ocr'; languages: string[] }
   | { tool: 'merge'; file_ids: string[] }
   | { tool: 'split'; by: SplitBy }
   | { tool: 'organize'; pages: { page: number; rotate: number }[] }
@@ -167,12 +221,14 @@ export function uploadFile(
   file: File,
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
+  /** `images` untuk gambar yang disisipkan editor. */
+  target: 'files' | 'images' = 'files',
 ): Promise<{ job: Job; file: JobFile }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const form = new FormData();
     form.append('file', file);
-    xhr.open('POST', `/api/jobs/${jobId}/files`);
+    xhr.open('POST', `/api/jobs/${jobId}/${target}`);
     xhr.responseType = 'json';
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);

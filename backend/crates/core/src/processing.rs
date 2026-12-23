@@ -1,5 +1,6 @@
 //! Katalog tool. Sebuah tool baru boleh `Available` setelah pemrosesnya nyata dan teruji.
 
+pub mod edit;
 pub mod options;
 
 use crate::{
@@ -8,7 +9,7 @@ use crate::{
     models::{
         Tool,
         ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize},
-        ToolStatus::{self, Available, UploadOnly},
+        ToolStatus::{self, Available},
     },
 };
 
@@ -191,7 +192,7 @@ pub static TOOLS: &[Tool] = &[
         Edit,
         &[Pdf],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "ocr",
@@ -203,7 +204,7 @@ pub static TOOLS: &[Tool] = &[
         Ocr,
         &[Pdf, Jpeg, Png],
         false,
-        UploadOnly,
+        Available,
     ),
 ];
 

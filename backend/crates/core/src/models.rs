@@ -1,7 +1,7 @@
 //! Tipe domain yang dipakai lintas modul.
 
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, types::Json};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -38,6 +38,22 @@ pub struct Tool {
     pub multiple: bool,
 }
 
+/// Mutu hasil OCR. Nomor halaman dimulai dari 1.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct OcrReport {
+    pub pages: u32,
+    /// Rata-rata keyakinan Tesseract, 0 sampai 100. Kosong jika tidak ada halaman yang dikenali.
+    pub confidence: Option<u8>,
+    /// Halaman yang keyakinannya rendah dan perlu diperiksa.
+    pub low: Vec<u32>,
+    /// Halaman kosong atau tanpa teks yang terbaca.
+    pub empty: Vec<u32>,
+    /// Halaman yang sudah punya teks dan tidak diubah.
+    pub kept: Vec<u32>,
+    /// Halaman miring yang diluruskan sebelum dibaca.
+    pub straightened: Vec<u32>,
+}
+
 #[derive(Debug, Clone, FromRow)]
 pub struct Job {
     pub id: Uuid,
@@ -46,6 +62,11 @@ pub struct Job {
     pub error_code: Option<String>,
     pub error_message: Option<String>,
     pub error_params: Option<Json<ErrorParams>>,
+    /// Persen proses terakhir; hanya dibaca saat job ditampilkan.
+    #[sqlx(default)]
+    pub progress: Option<i16>,
+    #[sqlx(default)]
+    pub report: Option<Json<OcrReport>>,
     pub created_at: DateTime<Utc>,
     /// Kosong sampai upload pertama diterima.
     pub expires_at: Option<DateTime<Utc>>,

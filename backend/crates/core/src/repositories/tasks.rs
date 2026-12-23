@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::{FromRow, PgConnection, PgPool, types::Json};
 use uuid::Uuid;
 
-use crate::{errors::AppError, language::Language};
+use crate::{errors::AppError, language::Language, models::OcrReport};
 
 const MAX_ATTEMPTS: i32 = 3;
 
@@ -137,6 +137,31 @@ pub async fn close(
     .execute(tx)
     .await?;
     Ok(updated.rows_affected() == 1)
+}
+
+/// Kemajuan dan laporan mutu. Diabaikan jika task sudah berpindah ke worker lain.
+pub async fn set_progress(pool: &PgPool, task: &TaskRow, percent: u8) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE job_tasks SET progress = $3 WHERE id = $1 AND attempt = $2 AND status = 'running'",
+    )
+    .bind(task.id)
+    .bind(task.attempt)
+    .bind(i16::from(percent.min(99)))
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_report(pool: &PgPool, task: &TaskRow, report: &OcrReport) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE job_tasks SET report = $3 WHERE id = $1 AND attempt = $2 AND status = 'running'",
+    )
+    .bind(task.id)
+    .bind(task.attempt)
+    .bind(Json(report))
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 pub struct NewOutput<'a> {

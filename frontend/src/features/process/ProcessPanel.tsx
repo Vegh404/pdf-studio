@@ -6,7 +6,9 @@ import type { PdfDocument, PdfSource } from '../pdf/pdf';
 import { usePdf } from '../pdf/usePdf';
 import type { UploadItem } from '../upload/useUploadJob';
 import { CompressOptions } from './CompressOptions';
+import { EditOptions } from './EditOptions';
 import { ImagesToPdf, PdfToImages } from './ImageOptions';
+import { OcrOptions } from './OcrOptions';
 import {
   isOfficeToPdf,
   OfficeToPdf,
@@ -20,6 +22,8 @@ import { SplitOptions } from './SplitOptions';
 
 export interface OptionsProps {
   pdf: PdfDocument | null;
+  name: string;
+  jobId: string | null;
   limits: Limits;
   disabled: boolean;
   onRun: (options: ProcessOptions) => void;
@@ -33,15 +37,18 @@ const FORMS: Record<string, ComponentType<OptionsProps>> = {
   'pdf-to-xlsx': PdfToExcel,
   'pdf-to-pptx': PdfToPowerPoint,
   'pdf-to-image': PdfToImages,
+  edit: EditOptions,
 };
 
 interface Props {
   toolId: string;
+  jobId: string | null;
   limits: Limits;
   items: UploadItem[];
   sourceOf: (item: UploadItem) => PdfSource | null;
   busy: boolean;
   queued: boolean;
+  progress: number | null;
   error: Message | null;
   onRun: (options: ProcessOptions) => void;
 }
@@ -50,7 +57,7 @@ function MergeAction({
   items,
   disabled,
   onRun,
-}: Omit<OptionsProps, 'pdf' | 'limits'> & { items: UploadItem[] }) {
+}: Pick<OptionsProps, 'disabled' | 'onRun'> & { items: UploadItem[] }) {
   const t = useText();
   const ids = items.flatMap((item) => (item.fileId ? [item.fileId] : []));
   // Menggabungkan sebagian file diam-diam akan mengejutkan, jadi semuanya harus siap dulu.
@@ -73,7 +80,7 @@ function SingleFile({
   item,
   sourceOf,
   ...rest
-}: Omit<OptionsProps, 'pdf'> & {
+}: Omit<OptionsProps, 'pdf' | 'name'> & {
   toolId: string;
   item: UploadItem;
   sourceOf: Props['sourceOf'];
@@ -95,12 +102,12 @@ function SingleFile({
       </p>
     );
   }
-  return <Form pdf={pdf} {...rest} />;
+  return <Form pdf={pdf} name={item.name} {...rest} />;
 }
 
 export function ProcessPanel(props: Props) {
   const t = useText();
-  const { toolId, limits, items, sourceOf, busy, queued, error, onRun } = props;
+  const { toolId, jobId, limits, items, sourceOf, busy, queued, progress, error, onRun } = props;
   const uploaded = items.filter((item) => item.state === 'done');
   const [first] = uploaded;
   if (!first) return null;
@@ -115,10 +122,13 @@ export function ProcessPanel(props: Props) {
         <ImagesToPdf items={items} disabled={busy} onRun={onRun} />
       ) : isOfficeToPdf(toolId) ? (
         <OfficeToPdf toolId={toolId} disabled={busy} onRun={onRun} />
+      ) : toolId === 'ocr' ? (
+        <OcrOptions limits={limits} disabled={busy} onRun={onRun} />
       ) : (
         <SingleFile
           key={first.key}
           toolId={toolId}
+          jobId={jobId}
           item={first}
           sourceOf={sourceOf}
           limits={limits}
@@ -129,8 +139,20 @@ export function ProcessPanel(props: Props) {
       {busy && (
         <p role="status" className="mt-4 flex items-center gap-2 font-semibold">
           <LoaderCircle size={18} aria-hidden className="animate-spin motion-reduce:animate-none" />
-          {queued ? t.process.queued : t.process.working}
+          {queued
+            ? t.process.queued
+            : progress === null
+              ? t.process.working
+              : t.process.progress(progress)}
         </p>
+      )}
+      {busy && progress !== null && (
+        <progress
+          aria-label={t.process.settings}
+          max={100}
+          value={progress}
+          className="mt-3 h-2 w-full accent-brand"
+        />
       )}
       {!busy && error && (
         <p role="alert" className="mt-4 font-semibold text-organize">

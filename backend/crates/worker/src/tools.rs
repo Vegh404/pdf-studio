@@ -5,6 +5,7 @@ use std::{
     fs::File,
     io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering},
 };
 
 use futures_util::{StreamExt, TryStreamExt, stream};
@@ -12,18 +13,29 @@ use pdf_studio_core::{
     errors::AppError,
     formats::FileFormat,
     language::Language,
-    processing::options::{
-        CompressPreset, ImageFormat, MAX_OUTPUT_FILES, PagePick, PageRange, PageSize,
-        ProcessOptions, SplitBy,
+    models::OcrReport,
+    processing::{
+        edit::{PageEdit, image_ids},
+        options::{
+            CompressPreset, ImageFormat, MAX_OUTPUT_FILES, PagePick, PageRange, PageSize,
+            ProcessOptions, SplitBy,
+        },
     },
-    repositories::{jobs, tasks::TaskRow},
+    repositories::{
+        jobs,
+        tasks::{TaskRow, set_progress, set_report},
+    },
     storage::JobStorage,
     workers::tasks::Output,
 };
 use sqlx::PgPool;
+use tokio::io::AsyncReadExt;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use crate::engine::{OfficeKind, Run};
+use crate::{
+    Limits,
+    engine::{Geometry, OfficeKind, Prepared, Recognized, Run},
+};
 
 const PDF: &str = "application/pdf";
 const PARALLEL_CHECKS: usize = 4;
@@ -34,7 +46,7 @@ pub struct Work<'a> {
     pub pool: &'a PgPool,
     pub storage: &'a JobStorage,
     pub run: Run<'a>,
-    pub max_pages: u32,
+    pub limits: Limits,
     pub language: Language,
 }
 
@@ -43,6 +55,29 @@ struct Input {
     /// Nama asli tanpa ekstensi.
     stem: String,
     pages: u32,
+}
+
+/// Di bawah ini hasil OCR biasanya perlu diperiksa satu per satu.
+const LOW_CONFIDENCE: f32 = 75.0;
+
+enum OcrPage {
+    /// Sudah punya teks sendiri.
+    Kept(String),
+    Empty,
+    Read {
+        geometry: Geometry,
+        recognized: Recognized,
+        confidence: f32,
+    },
+}
+
+async fn is_pdf(path: &Path) -> Result<bool, AppError> {
+    // Jenis file sudah diperiksa saat diunggah; di sini cukup membedakan PDF dari gambar.
+    let failed = |error: io::Error| AppError::Internal(format!("read input: {:?}", error.kind()));
+    let mut start = [0; 8];
+    let mut file = tokio::fs::File::open(path).await.map_err(failed)?;
+    file.read_exact(&mut start).await.map_err(failed)?;
+    Ok(!start.starts_with(b"\x89PNG") && !start.starts_with(b"\xff\xd8"))
 }
 
 /// Satu file hasil yang belum diverifikasi.
@@ -63,6 +98,7 @@ impl Work<'_> {
             ProcessOptions::DocxToPdf {} => return self.office_to_pdf(task, "docx").await,
             ProcessOptions::XlsxToPdf {} => return self.office_to_pdf(task, "xlsx").await,
             ProcessOptions::PptxToPdf {} => return self.office_to_pdf(task, "pptx").await,
+            ProcessOptions::Ocr { languages } => return self.ocr(task, &languages).await,
             _ => {}
         }
         let inputs = self.inspect_inputs(task).await?;
@@ -87,9 +123,11 @@ impl Work<'_> {
             | ProcessOptions::ImageToPdf { .. }
             | ProcessOptions::DocxToPdf {}
             | ProcessOptions::XlsxToPdf {}
-            | ProcessOptions::PptxToPdf {} => unreachable!("ditangani di atas"),
+            | ProcessOptions::PptxToPdf {}
+            | ProcessOptions::Ocr { .. } => unreachable!("ditangani di atas"),
             ProcessOptions::Split { by } => self.split(input, &by).await,
             ProcessOptions::Organize { pages } => self.organize(input, &pages).await,
+            ProcessOptions::Edit { .. } => self.edit(task, input).await,
             ProcessOptions::Compress { preset } => self.compress(input, preset).await,
         }
     }
@@ -127,9 +165,9 @@ impl Work<'_> {
             .inspect(&converted)
             .await
             .map_err(|_| AppError::ProcessingFailed("office produced an invalid PDF".into()))?;
-        if pages > self.max_pages {
+        if pages > self.limits.max_pages {
             return Err(AppError::TooManyPages {
-                max: self.max_pages,
+                max: self.limits.max_pages,
             });
         }
         // Hasil harus berada langsung di folder kerja untuk bisa didaftarkan.
@@ -275,9 +313,9 @@ impl Work<'_> {
             })?;
             jobs::set_page_count(self.pool, file.id, pages).await?;
             total = total.saturating_add(pages);
-            if total > self.max_pages {
+            if total > self.limits.max_pages {
                 return Err(AppError::TooManyPages {
-                    max: self.max_pages,
+                    max: self.limits.max_pages,
                 });
             }
             inputs.push(Input {
@@ -384,6 +422,22 @@ impl Work<'_> {
         if picks.iter().any(|pick| pick.page > input.pages) {
             return Err(AppError::PageOutOfRange { pages: input.pages });
         }
+        let path = self.arrange(&input.path, input.pages, picks).await?;
+        self.verified(vec![Part {
+            path,
+            name: self.named(input, "diatur", "organized"),
+            pages: picks.len() as u32,
+        }])
+        .await
+    }
+
+    /// Menyusun halaman pilihan dengan putarannya ke file baru.
+    async fn arrange(
+        &self,
+        source: &Path,
+        total: u32,
+        picks: &[PagePick],
+    ) -> Result<PathBuf, AppError> {
         let list = |numbers: Vec<String>| numbers.join(",");
         let pages = list(picks.iter().map(|pick| pick.page.to_string()).collect());
         let rotations: Vec<_> = [90, 180, 270]
@@ -399,22 +453,17 @@ impl Work<'_> {
             })
             .collect();
         let kept: HashSet<_> = picks.iter().map(|pick| pick.page).collect();
-        let nothing_deleted = kept.len() == input.pages as usize;
+        let nothing_deleted = kept.len() == total as usize;
         let path = self.run.scratch.path("susunan");
         self.run
             .assemble(
-                &[(input.path.clone(), pages)],
+                &[(source.to_owned(), pages)],
                 &rotations,
-                nothing_deleted.then_some(input.path.as_path()),
+                nothing_deleted.then_some(source),
                 &path,
             )
             .await?;
-        self.verified(vec![Part {
-            path,
-            name: self.named(input, "diatur", "organized"),
-            pages: picks.len() as u32,
-        }])
-        .await
+        Ok(path)
     }
 
     async fn compress(
@@ -449,6 +498,212 @@ impl Work<'_> {
             pages: input.pages,
         }])
         .await
+    }
+
+    /// Isi editan dan gambarnya diambil dari workspace, bukan dari opsi task.
+    async fn edit(&self, task: &TaskRow, input: &Input) -> Result<Vec<Output>, AppError> {
+        let materials = {
+            let mut connection = self.pool.acquire().await?;
+            jobs::materials(&mut connection, task.job_id).await?
+        };
+        let (mut edits, mut images) = (None, Vec::new());
+        for file in materials {
+            let path = self
+                .storage
+                .locate(task.job_id, &file.relative_path)
+                .await?;
+            if file.mime_type == jobs::EDITS_MIME {
+                edits = Some(path);
+            } else {
+                images.push((file.id, path));
+            }
+        }
+        let edits = edits.ok_or_else(|| AppError::Internal("edits are missing".into()))?;
+        let content = tokio::fs::read(&edits)
+            .await
+            .map_err(|error| AppError::Internal(format!("read edits: {:?}", error.kind())))?;
+        let pages: Vec<PageEdit> = serde_json::from_slice(&content)
+            .map_err(|_| AppError::Internal("stored edits are invalid".into()))?;
+        // Daftarnya terurut, jadi halaman terakhir memiliki nomor terbesar.
+        if pages.last().is_none_or(|last| last.page > input.pages) {
+            return Err(AppError::PageOutOfRange { pages: input.pages });
+        }
+        let used = image_ids(&pages);
+        images.retain(|(id, _)| used.contains(id));
+
+        let scratch = self.run.scratch;
+        let edited = scratch.path("editan");
+        let source = if pages.iter().any(PageEdit::draws) {
+            let normalized = scratch.path("normal");
+            self.run.normalize(&input.path, &normalized).await?;
+            self.run
+                .edit_pages(&normalized, &edits, &images, &edited)
+                .await?;
+            &edited
+        } else {
+            &input.path
+        };
+        let picks: Vec<_> = pages
+            .iter()
+            .map(|page| PagePick {
+                page: page.page,
+                rotate: page.rotate,
+            })
+            .collect();
+        let path = self.arrange(source, input.pages, &picks).await?;
+        self.verified(vec![Part {
+            path,
+            name: self.named(input, "diedit", "edited"),
+            pages: picks.len() as u32,
+        }])
+        .await
+    }
+
+    async fn ocr(&self, task: &TaskRow, languages: &[String]) -> Result<Vec<Output>, AppError> {
+        if !languages.iter().all(|code| self.run.has_language(code)) {
+            return Err(AppError::LanguageUnavailable);
+        }
+        let files = self.input_files(task).await?;
+        let [(path, stem)] = &files[..] else {
+            return Err(AppError::Internal("tool expects exactly one input".into()));
+        };
+        let scratch = self.run.scratch;
+        let source = scratch.path("sumber");
+        let pages = if is_pdf(path).await? {
+            let pages = self.inspect_inputs(task).await?[0].pages;
+            if pages > self.limits.ocr_max_pages {
+                return Err(AppError::TooManyPages {
+                    max: self.limits.ocr_max_pages,
+                });
+            }
+            self.run.normalize(path, &source).await?;
+            pages
+        } else {
+            self.run
+                .images_to_pdf(std::slice::from_ref(path), PageSize::Fit, &source)
+                .await?;
+            1
+        };
+
+        let done = AtomicU32::new(0);
+        let results: Vec<OcrPage> = stream::iter(1..=pages)
+            .map(|page| {
+                let (source, done) = (&source, &done);
+                async move {
+                    let result = self.ocr_page(source, page, languages).await?;
+                    let done = done.fetch_add(1, Ordering::Relaxed) + 1;
+                    set_progress(self.pool, task, (done * 95 / pages) as u8).await?;
+                    Ok::<_, AppError>(result)
+                }
+            })
+            .buffered(self.limits.ocr_parallel_pages)
+            .try_collect()
+            .await?;
+
+        let mut report = OcrReport {
+            pages,
+            ..OcrReport::default()
+        };
+        let (mut layers, mut scores, mut text) = (Vec::new(), Vec::new(), String::new());
+        let heading = self.language.pick("Halaman", "Page");
+        for (page, result) in (1..).zip(results) {
+            if pages > 1 {
+                text.push_str(&format!("=== {heading} {page} ===\n\n"));
+            }
+            match result {
+                OcrPage::Kept(existing) => {
+                    report.kept.push(page);
+                    text.push_str(existing.trim());
+                }
+                OcrPage::Empty => report.empty.push(page),
+                OcrPage::Read {
+                    geometry,
+                    recognized,
+                    confidence,
+                } => {
+                    if confidence < LOW_CONFIDENCE {
+                        report.low.push(page);
+                    }
+                    if geometry.straightened() {
+                        report.straightened.push(page);
+                    }
+                    scores.push(confidence);
+                    text.push_str(recognized.text.trim());
+                    layers.push((page, geometry, recognized.layer));
+                }
+            }
+            text.push_str("\n\n");
+        }
+        if layers.is_empty() {
+            return Err(if report.kept.is_empty() {
+                AppError::NoTextFound
+            } else {
+                AppError::AlreadyHasText
+            });
+        }
+        report.confidence = Some((scores.iter().sum::<f32>() / scores.len() as f32) as u8);
+
+        let merged = scratch.path("teks");
+        self.run.merge_ocr(&source, &layers, &merged).await?;
+        let path = scratch.path("dokumen");
+        self.run.pack(&merged, &path).await?;
+        let mut outputs = self
+            .verified(vec![Part {
+                path,
+                name: format!("{stem}-ocr.pdf"),
+                pages,
+            }])
+            .await?;
+        let plain = scratch.path("tulisan");
+        tokio::fs::write(&plain, text.replace('\u{c}', ""))
+            .await
+            .map_err(|error| AppError::Internal(format!("write text: {:?}", error.kind())))?;
+        outputs.push(Output {
+            path: plain,
+            display_name: format!("{stem}-ocr.txt"),
+            mime_type: "text/plain; charset=utf-8",
+            page_count: None,
+            is_archive: false,
+        });
+        set_report(self.pool, task, &report).await?;
+        Ok(outputs)
+    }
+
+    async fn ocr_page(
+        &self,
+        source: &Path,
+        page: u32,
+        languages: &[String],
+    ) -> Result<OcrPage, AppError> {
+        let scratch = self.run.scratch;
+        let picture = scratch.path(&format!("ocr-{page}-gambar"));
+        let existing = scratch.path(&format!("ocr-{page}-teks"));
+        let prepared = self
+            .run
+            .prepare_ocr(source, page, &picture, &existing)
+            .await?;
+        let geometry = match prepared {
+            Prepared::Blank => return Ok(OcrPage::Empty),
+            Prepared::HasText => {
+                let text = tokio::fs::read(&existing).await.map_err(|error| {
+                    AppError::ProcessingFailed(format!("page text: {:?}", error.kind()))
+                })?;
+                return Ok(OcrPage::Kept(String::from_utf8_lossy(&text).into_owned()));
+            }
+            Prepared::Scan(geometry) => geometry,
+        };
+        let name = scratch.path(&format!("ocr-{page}"));
+        let recognized = self.run.recognize(&picture, languages, &name).await?;
+        // Gambar 300 dpi terlalu besar untuk ditumpuk sampai dokumen selesai.
+        let _ = tokio::fs::remove_file(&picture).await;
+        Ok(match recognized.confidence {
+            Some(confidence) => OcrPage::Read {
+                geometry,
+                recognized,
+                confidence,
+            },
+            None => OcrPage::Empty,
+        })
     }
 
     fn page_word(&self) -> &'static str {

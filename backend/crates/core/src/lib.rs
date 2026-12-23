@@ -5,6 +5,7 @@ pub mod cleanup;
 pub mod config;
 pub mod database;
 pub mod errors;
+pub mod fonts;
 pub mod formats;
 pub mod language;
 pub mod models;

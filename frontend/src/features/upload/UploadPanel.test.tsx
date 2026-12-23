@@ -33,6 +33,8 @@ const LIMITS: api.Limits = {
   retention_minutes: 30,
   max_pages_per_job: 2000,
   max_output_files: 500,
+  ocr_max_pages: 100,
+  ocr_languages: ['eng', 'ind'],
 };
 // Jam server sengaja berbeda jauh dari jam perangkat.
 const JOB: api.Job = {
@@ -42,6 +44,8 @@ const JOB: api.Job = {
   server_time: '2020-01-01T00:00:00Z',
   expires_at: '2020-01-01T00:30:00Z',
   error: null,
+  progress: null,
+  report: null,
 };
 
 const pdf = (name: string, size = 10) => new File(['x'.repeat(size)], name);

@@ -158,6 +158,17 @@ impl TestApp {
     }
 
     pub async fn upload(&self, client: &Client, name: &str, mime: &str, content: &[u8]) -> Reply {
+        self.upload_to(client, "files", name, mime, content).await
+    }
+
+    pub async fn upload_to(
+        &self,
+        client: &Client,
+        target: &str,
+        name: &str,
+        mime: &str,
+        content: &[u8],
+    ) -> Reply {
         let mut body = format!(
             "--batas\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\
              Content-Type: {mime}\r\n\r\n"
@@ -165,11 +176,15 @@ impl TestApp {
         .into_bytes();
         body.extend_from_slice(content);
         body.extend_from_slice(b"\r\n--batas--\r\n");
-        self.upload_raw(client, Body::from(body)).await
+        self.post_form(client, target, Body::from(body)).await
     }
 
     pub async fn upload_raw(&self, client: &Client, body: Body) -> Reply {
-        let request = Request::post(format!("/api/jobs/{}/files", client.id))
+        self.post_form(client, "files", body).await
+    }
+
+    async fn post_form(&self, client: &Client, target: &str, body: Body) -> Reply {
+        let request = Request::post(format!("/api/jobs/{}/{target}", client.id))
             .header(header::AUTHORIZATION, format!("Bearer {}", client.token))
             .header(header::CONTENT_TYPE, "multipart/form-data; boundary=batas")
             .body(body)

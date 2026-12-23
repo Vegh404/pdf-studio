@@ -8,7 +8,7 @@ A new project with no earlier code.
 
 ## 2. Development environment
 
-Development runs natively on Windows. Rust uses the `x86_64-pc-windows-gnu` toolchain with portable MinGW-w64, so Visual Studio Build Tools are not needed. PostgreSQL 17 runs as a separate instance on port 5433. qpdf, LibreOffice, and PDFium are unpacked without an installer. Tesseract follows when it is needed.
+Development runs natively on Windows. Rust uses the `x86_64-pc-windows-gnu` toolchain with portable MinGW-w64, so Visual Studio Build Tools are not needed. PostgreSQL 17 runs as a separate instance on port 5433. qpdf, LibreOffice, PDFium, and Tesseract are unpacked without an installer.
 
 Process limits on Windows differ from Linux, so the final sandbox and Docker tests have to run on Linux.
 
@@ -72,11 +72,12 @@ Licenses were checked on crates.io and npm on 23 December 2026. Exact versions a
 | pdfium-render | MIT/Apache-2.0 | Rendering and text positions |
 | image | MIT/Apache-2.0 | Images |
 | rust_xlsxwriter | MIT/Apache-2.0 | Writing XLSX |
+| ttf-parser, subsetter | MIT/Apache-2.0 | Font metrics and embedding for the editor |
 | zip, quick-xml | MIT | Writing and checking DOCX and PPTX |
 
 DOCX and PPTX are written directly as OOXML. The parts that are needed are small, and this avoids depending on an early-stage crate.
 
-**Frontend:** React, Vite, TypeScript 6, Tailwind CSS, lucide-react, pdfjs-dist, @tanstack/react-query, react-router, @dnd-kit, and vitest. Planned: konva for the editor canvas, recharts for the dashboard, and vite-plugin-pwa. All are MIT, ISC, or Apache-2.0.
+**Frontend:** React, Vite, TypeScript 6, Tailwind CSS, lucide-react, pdfjs-dist, @tanstack/react-query, react-router, @dnd-kit, and vitest. The editor draws with SVG and needs no canvas library. Planned: recharts for the dashboard, and vite-plugin-pwa. All are MIT, ISC, or Apache-2.0.
 
 **External engines**
 
@@ -85,7 +86,7 @@ DOCX and PPTX are written directly as OOXML. The parts that are needed are small
 | LibreOffice headless | Office to PDF | One profile per document, macros disabled |
 | PDFium | Rendering, text and position extraction | Runs in a child process |
 | qpdf | Page operations, verification, structure optimization | Apache-2.0 |
-| Tesseract (planned) | OCR, searchable PDF | Initial languages: `ind` and `eng` |
+| Tesseract | OCR, searchable PDF | Apache-2.0. Initial languages: `ind` and `eng` |
 
 ImageMagick is replaced by the `image` crate and PDFium, which reduces the number of engines that open untrusted files. Ghostscript is avoided because of its AGPL license.
 
@@ -94,7 +95,7 @@ ImageMagick is replaced by the `image` crate and PDFium, which reduces the numbe
 | Table | Main columns |
 |---|---|
 | `processing_jobs` | id, access_token_hash, tool_type, status, created_at, **first_upload_at**, **expires_at**, **abandon_at**, started_at, completed_at, cleanup_status, cleanup_attempts, cleanup_next_attempt_at, cleanup_last_error, error_code, error_message, error_params, metadata |
-| `job_tasks` | id, job_id, kind, options, language, status, progress, attempt, worker_id, lease_until, created_at, finished_at |
+| `job_tasks` | id, job_id, kind, options, language, status, progress, report, attempt, worker_id, lease_until, created_at, finished_at |
 | `job_files` | id, job_id, original_name, internal_name, relative_path, mime_type, size_bytes, page_count, sort_order, file_role, status, created_at, expires_at |
 | `processing_events` | id, job_id, event_type, message, metadata, created_at |
 | `admin_users` | id, username, password_hash, role, is_active, created_at, updated_at, last_login_at |
@@ -117,7 +118,7 @@ ImageMagick is replaced by the `image` crate and PDFium, which reduces the numbe
 - `job_tasks (created_at)`, partial for `queued`, and `(lease_until)`, partial for `running`.
 - `job_files (job_id, file_role)` and `processing_events (job_id, created_at)`.
 
-Editor text and PDF passwords will not be stored in the database. Both will be written to the job workspace, and the password file will be deleted as soon as the task finishes.
+Editor content is written to the job workspace, not to the database. PDF passwords, once supported, will be handled the same way, and the password file will be deleted as soon as the task finishes.
 
 ## 7. API
 
@@ -128,6 +129,8 @@ Editor text and PDF passwords will not be stored in the database. Both will be w
 | `POST /api/jobs` | Create a job and its token |
 | `GET /api/jobs/{id}` | Status, progress, `expires_at`, server time |
 | `POST /api/jobs/{id}/files` | Upload one file per request |
+| `POST /api/jobs/{id}/images` | Upload an image for the editor |
+| `GET /api/fonts/{id}` | Font used by the editor |
 | `GET /api/jobs/{id}/files` | List files |
 | `DELETE /api/jobs/{id}/files/{file_id}` | Delete an input file |
 | `POST /api/jobs/{id}/process` | Start processing, with tool options and file order |

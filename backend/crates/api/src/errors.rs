@@ -62,6 +62,10 @@ impl IntoResponse for ApiError {
             | AppError::NotSmaller
             | AppError::NeedsOcr
             | AppError::NoTables
+            | AppError::AlreadyHasText
+            | AppError::NoTextFound
+            | AppError::LanguageUnavailable
+            | AppError::UnsupportedText
             | AppError::ImageTooLarge
             | AppError::EmptyFile
             | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,

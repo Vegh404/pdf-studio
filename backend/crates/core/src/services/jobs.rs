@@ -1,7 +1,9 @@
 //! Siklus hidup job dan file input.
 
+use std::collections::HashSet;
+
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use crate::{
@@ -12,10 +14,18 @@ use crate::{
     formats::{self, FileFormat},
     language::Language,
     models::{Job, JobFile, Tool, ToolStatus},
-    processing::{find_tool, options::ProcessOptions},
+    processing::{
+        edit::{PageEdit, image_ids},
+        find_tool,
+        options::ProcessOptions,
+    },
     repositories::{jobs as repo, tasks},
-    storage::{JobStorage, ReceivedFile},
+    storage::{JobStorage, ReceivedFile, StoredFile},
 };
+
+const EDITOR: &str = "edit";
+const IMAGES: &[FileFormat] = &[FileFormat::Jpeg, FileFormat::Png];
+const MAX_EDITOR_IMAGES: u32 = 50;
 
 pub async fn create(
     pool: &PgPool,
@@ -70,12 +80,23 @@ pub fn max_files(tool: &Tool, config: &Config) -> u32 {
     }
 }
 
+/// Kegunaan file yang diunggah.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    /// Dokumen yang akan diolah.
+    Input,
+    /// Gambar yang disisipkan lewat editor.
+    EditorImage,
+}
+
 /// Memvalidasi upload lalu mendaftarkannya. Jika gagal di langkah mana pun, file ikut terhapus.
-pub async fn add_input(
+#[allow(clippy::too_many_arguments)]
+pub async fn add_file(
     pool: &PgPool,
     storage: &JobStorage,
     config: &Config,
     job: &Job,
+    purpose: Purpose,
     upload: ReceivedFile,
     raw_name: &str,
     claimed_type: Option<String>,
@@ -83,7 +104,14 @@ pub async fn add_input(
     let tool = tool_of(job)?;
     let name = formats::display_name(raw_name);
     let size = upload.size();
-    let (upload, name, format) = identify(upload, name, claimed_type, tool.accepts).await?;
+    let (accepted, role, max) = match purpose {
+        Purpose::Input => (tool.accepts, repo::Role::Input, max_files(tool, config)),
+        Purpose::EditorImage if tool.id == EDITOR => {
+            (IMAGES, repo::Role::Intermediate, MAX_EDITOR_IMAGES)
+        }
+        Purpose::EditorImage => return Err(AppError::NotFound),
+    };
+    let (upload, name, format) = identify(upload, name, claimed_type, accepted).await?;
 
     let mut tx = pool.begin().await?;
     let locked = repo::lock(&mut tx, job.id).await?;
@@ -91,8 +119,7 @@ pub async fn add_input(
     if !locked.accepts_changes() {
         return Err(AppError::JobLocked);
     }
-    let (count, total) = repo::input_usage(&mut tx, job.id).await?;
-    let max = max_files(tool, config);
+    let (count, total) = repo::usage(&mut tx, job.id, role).await?;
     if count >= i64::from(max) {
         return Err(AppError::TooManyFiles { max });
     }
@@ -108,6 +135,7 @@ pub async fn add_input(
         &mut tx,
         job.id,
         repo::NewInput {
+            role,
             original_name: &name,
             internal_name: &stored.internal_name,
             relative_path: &stored.relative_path,
@@ -211,7 +239,17 @@ pub async fn start(
         repo::reorder_inputs(&mut tx, job_id, file_ids).await?;
     }
     let replaced = repo::delete_results(&mut tx, job_id).await?;
-    let stored = serde_json::to_value(options)
+    let edits = match options {
+        ProcessOptions::Edit { pages } => {
+            Some(store_edits(&mut tx, storage, config, job_id, pages).await?)
+        }
+        _ => None,
+    };
+    let public = match options {
+        ProcessOptions::Edit { .. } => &ProcessOptions::Edit { pages: Vec::new() },
+        other => other,
+    };
+    let stored = serde_json::to_value(public)
         .map_err(|_| AppError::Internal("options cannot be stored".into()))?;
     tasks::enqueue(&mut tx, job_id, "process", &stored, language).await?;
     let details = json!({ "input_files": inputs.len() });
@@ -225,12 +263,55 @@ pub async fn start(
     .await?;
     let job = repo::lock(&mut tx, job_id).await?;
     tx.commit().await?;
+    if let Some(edits) = edits {
+        edits.keep();
+    }
     for path in replaced {
         if let Err(error) = storage.remove(job_id, &path).await {
             tracing::warn!(%job_id, detail = %error, "file left for workspace cleanup");
         }
     }
     Ok(job)
+}
+
+/// Teks yang diketik pengguna ditulis ke workspace, supaya tidak pernah masuk database dan
+/// terhapus bersama file lainnya.
+async fn store_edits(
+    tx: &mut PgConnection,
+    storage: &JobStorage,
+    config: &Config,
+    job_id: Uuid,
+    pages: &[PageEdit],
+) -> Result<StoredFile, AppError> {
+    let images: HashSet<Uuid> = repo::materials(tx, job_id)
+        .await?
+        .into_iter()
+        .map(|file| file.id)
+        .collect();
+    if !image_ids(pages).is_subset(&images) {
+        return Err(AppError::InvalidOptions("Ada gambar yang belum diunggah."));
+    }
+    let content = serde_json::to_vec(pages)
+        .map_err(|_| AppError::Internal("edits cannot be stored".into()))?;
+    let mut file = storage
+        .begin_upload(job_id, config.max_upload_bytes)
+        .await?;
+    file.write(&content).await?;
+    let stored = storage.accept_upload(job_id, file.finish().await?).await?;
+    repo::insert_input(
+        tx,
+        job_id,
+        repo::NewInput {
+            role: repo::Role::Intermediate,
+            original_name: "edits.json",
+            internal_name: &stored.internal_name,
+            relative_path: &stored.relative_path,
+            mime_type: repo::EDITS_MIME,
+            size_bytes: content.len() as i64,
+        },
+    )
+    .await?;
+    Ok(stored)
 }
 
 /// Akses tertutup seketika. Penghapusan fisik dilakukan proses cleanup.

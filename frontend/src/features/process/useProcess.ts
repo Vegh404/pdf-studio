@@ -35,6 +35,8 @@ export function useProcess(jobId: string | null) {
   return {
     busy: mutation.isPending || isBusy(job?.status),
     queued: job?.status === 'queued',
+    progress: job?.progress ?? null,
+    report: job?.report ?? null,
     error: failure ? errorMessage(failure) : null,
     results: job?.status === 'completed' ? (query.data?.files ?? []) : [],
     start: (options: ProcessOptions) => mutation.mutate(options),

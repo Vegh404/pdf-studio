@@ -39,6 +39,13 @@ pub struct Config {
     pub soffice_path: PathBuf,
     /// Pustaka dinamis PDFium.
     pub pdfium_path: PathBuf,
+    pub tesseract_path: PathBuf,
+    /// Folder berisi file `*.traineddata` dan `pdf.ttf`.
+    pub tessdata_path: PathBuf,
+    pub ocr_max_pages: u32,
+    pub ocr_timeout: Duration,
+    /// Halaman yang dikenali bersamaan untuk satu dokumen.
+    pub ocr_parallel_pages: usize,
     pub worker_concurrency: usize,
     pub process_timeout: Duration,
     pub max_pages_per_job: u32,
@@ -213,6 +220,17 @@ impl Config {
                 r.raw("PDFIUM_PATH")
                     .unwrap_or_else(|| "/opt/pdfium/lib/libpdfium.so".into()),
             ),
+            tesseract_path: PathBuf::from(
+                r.raw("TESSERACT_PATH")
+                    .unwrap_or_else(|| "/usr/bin/tesseract".into()),
+            ),
+            tessdata_path: PathBuf::from(
+                r.raw("TESSDATA_PATH")
+                    .unwrap_or_else(|| "/usr/share/tesseract-ocr/5/tessdata".into()),
+            ),
+            ocr_max_pages: r.in_range("OCR_MAX_PAGES", 100, 1, 1000),
+            ocr_timeout: Duration::from_secs(r.in_range("OCR_TIMEOUT_SECS", 600, 5, 1500)),
+            ocr_parallel_pages: r.in_range("OCR_PARALLEL_PAGES", 2, 1, 16),
             worker_concurrency: r.in_range("WORKER_CONCURRENCY", 2, 1, 32),
             process_timeout: Duration::from_secs(r.in_range("PROCESS_TIMEOUT_SECS", 120, 5, 900)),
             max_pages_per_job: r.in_range("MAX_PAGES_PER_JOB", 2000, 1, 20_000),

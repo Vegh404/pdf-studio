@@ -1,15 +1,17 @@
 import { Download, Eye } from 'lucide-react';
 import { useState } from 'react';
-import { downloadUrl, type JobFile } from '../../lib/api';
+import { downloadUrl, type JobFile, type OcrReport } from '../../lib/api';
 import { useText } from '../../lib/i18n';
 import { ImageViewer } from '../pdf/ImageViewer';
 import { PdfViewer } from '../pdf/PdfViewer';
 import { formatSize, isImage, isPdf } from '../upload/files';
+import { OcrQuality } from './OcrQuality';
 
 interface Props {
   toolId: string;
   jobId: string;
   files: JobFile[];
+  report: OcrReport | null;
 }
 
 const ICON_BUTTON =
@@ -41,7 +43,7 @@ const REBUILT: Record<string, string> = {
   'pdf-to-pptx': 'PowerPoint',
 };
 
-export function Results({ toolId, jobId, files }: Props) {
+export function Results({ toolId, jobId, files, report }: Props) {
   const t = useText();
   const [opened, setOpened] = useState<JobFile | null>(null);
   const outputs = files.filter((file) => file.role === 'output');
@@ -74,6 +76,7 @@ export function Results({ toolId, jobId, files }: Props) {
       {toolId === 'compress' && input && (
         <Savings before={input.size_bytes} after={first.size_bytes} />
       )}
+      {report && <OcrQuality report={report} />}
       {rebuilt && (
         <p className="border-b border-line px-5 py-3 text-sm leading-relaxed text-muted">
           {t.results.rebuilt(rebuilt)}

@@ -25,6 +25,8 @@ const LIMITS: api.Limits = {
   retention_minutes: 30,
   max_pages_per_job: 2000,
   max_output_files: 3,
+  ocr_max_pages: 100,
+  ocr_languages: ['eng', 'ind'],
 };
 const JOB: api.Job = {
   id: 'job-1',
@@ -33,6 +35,8 @@ const JOB: api.Job = {
   server_time: '2020-01-01T00:00:00Z',
   expires_at: '2020-01-01T00:30:00Z',
   error: null,
+  progress: null,
+  report: null,
 };
 const file = (id: string, role: api.JobFile['role'], size_bytes = 1000): api.JobFile => ({
   id,
@@ -227,6 +231,53 @@ describe('proses', () => {
       dpi: 300,
       ranges: [{ from: 2, to: 3 }],
     });
+  });
+
+  it('menyarankan bahasa OCR sesuai antarmuka dan mengirim pilihannya', async () => {
+    await open('ocr');
+    expect(screen.getByRole('checkbox', { name: 'Indonesia' })).toBeChecked();
+    const english = screen.getByRole('checkbox', { name: 'Inggris' });
+    expect(english).not.toBeChecked();
+    fireEvent.click(english);
+    click('Kenali teks');
+    expect(await sent()).toEqual({ tool: 'ocr', languages: ['ind', 'eng'] });
+  });
+
+  it('menampilkan kemajuan lalu mutu OCR apa adanya', async () => {
+    await open('ocr');
+    vi.mocked(api.startProcess).mockResolvedValue({ ...JOB, status: 'processing', progress: 40 });
+    const report = {
+      pages: 6,
+      confidence: 61,
+      low: [1, 2, 3],
+      empty: [5],
+      kept: [],
+      straightened: [],
+    };
+    vi.mocked(api.getJob).mockResolvedValue({
+      job: { ...JOB, status: 'completed', report },
+      files: [file('hasil', 'output')],
+    });
+    click('Kenali teks');
+    expect(await screen.findByText('Memproses dokumen… 40%')).toBeInTheDocument();
+    expect(await screen.findByText(/rata-rata 61%/, {}, { timeout: 3000 })).toHaveTextContent(
+      'Banyak kata yang mungkin salah.',
+    );
+    expect(screen.getByText(/Halaman 1–3: sulit dibaca/)).toBeInTheDocument();
+    expect(screen.getByText(/Halaman 5: kosong/)).toBeInTheDocument();
+    expect(screen.queryByText(/sudah punya teks, jadi/)).toBeNull();
+  });
+
+  it('memberi tahu jika layanan OCR sedang tidak aktif', async () => {
+    const languages = LIMITS.ocr_languages;
+    LIMITS.ocr_languages = [];
+    try {
+      await open('ocr');
+      expect(screen.getByText(/OCR sedang tidak aktif/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Kenali teks' })).toBeNull();
+    } finally {
+      LIMITS.ocr_languages = languages;
+    }
   });
 
   it('tidak menawarkan pratinjau untuk hasil Office', async () => {

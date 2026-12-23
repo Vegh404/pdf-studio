@@ -3,7 +3,7 @@ import type { ErrorParams } from '../api';
 const limitMb = ({ limit = 0 }: ErrorParams) => Math.floor(limit / (1024 * 1024));
 
 const SCAN_NOTE =
-  'Halaman hasil scan tidak punya teks. Dokumen yang seluruhnya hasil scan ditolak dan perlu OCR lebih dulu.';
+  'Halaman hasil scan tidak punya teks. Dokumen yang seluruhnya hasil scan ditolak; jalankan OCR lebih dulu.';
 
 /** Bentuk kamus ini menjadi acuan; bahasa lain wajib melengkapi semua kuncinya. */
 export const id = {
@@ -28,7 +28,7 @@ export const id = {
   home: {
     title: 'Semua urusan PDF, beres di satu studio.',
     intro:
-      'Gabung, pisah, konversi, dan kompres dokumen langsung dari browser, tanpa membuat akun. Editor dan OCR sedang disiapkan.',
+      'Gabung, pisah, konversi, dan kompres dokumen langsung dari browser, tanpa membuat akun. Tambahkan teks dan tanda tangan, atau kenali tulisan di hasil scan.',
     cta: 'Lihat daftar tool',
     groupsTitle: 'Yang bisa Anda kerjakan',
     groups: {
@@ -46,7 +46,7 @@ export const id = {
       },
       edit: {
         title: 'Edit dan OCR',
-        body: 'Segera hadir: tambahkan teks, sorotan, dan tanda tangan, atau kenali teks hasil scan.',
+        body: 'Tambahkan teks, sorotan, dan tanda tangan, atau jadikan hasil scan bisa dicari.',
       },
     },
     retentionTitle: 'Dokumen Anda hanya singgah 30 menit',
@@ -172,6 +172,7 @@ export const id = {
     reading: 'Membaca halaman…',
     queued: 'Menunggu giliran di server…',
     working: 'Memproses dokumen…',
+    progress: (percent: number) => `Memproses dokumen… ${percent}%`,
   },
   merge: {
     needTwo: 'Tambahkan minimal dua PDF untuk digabung.',
@@ -337,6 +338,126 @@ export const id = {
       run: 'Ubah ke Excel',
     },
   },
+  editor: {
+    intro: 'Tambahkan isi baru di atas PDF',
+    notes: [
+      'Teks asli di PDF tidak bisa diketik ulang seperti di Word. Anda bisa menutupnya dengan kotak, lalu menulis teks baru di atasnya.',
+      'Kotak penutup dan crop hanya menyembunyikan. Isi di bawahnya masih ada di file, jadi jangan dipakai untuk menghapus data rahasia.',
+      'Isian formulir dan komentar di halaman yang ditambahi objek menjadi bagian tetap halaman itu.',
+      'Editan yang belum disimpan hilang jika halaman web ini ditutup atau dimuat ulang.',
+    ],
+    open: 'Buka editor',
+    resume: 'Lanjutkan mengedit',
+    unsaved: 'Ada perubahan yang belum disimpan ke PDF.',
+    title: (name: string) => `Editor ${name}`,
+    toolbar: 'Alat edit',
+    properties: 'Pengaturan alat',
+    undo: 'Urungkan',
+    redo: 'Ulangi',
+    save: 'Simpan PDF',
+    saving: 'Menyimpan…',
+    close: 'Tutup editor',
+    tools: {
+      select: 'Pilih dan geser',
+      text: 'Teks',
+      image: 'Gambar',
+      signature: 'Tanda tangan',
+      ink: 'Coret bebas',
+      highlight: 'Stabilo',
+      underline: 'Garis bawah',
+      strike: 'Coret teks',
+      cover: 'Kotak penutup',
+      crop: 'Crop halaman',
+      watermark: 'Watermark',
+      numbers: 'Nomor halaman',
+    },
+    help: {
+      select: 'Pilih alat di atas, atau klik objek di halaman untuk menggeser dan mengubahnya.',
+      text: 'Klik posisi teks di halaman.',
+      ink: 'Gambar langsung di halaman.',
+      highlight: 'Geser melewati teks. Di hasil scan, sorotan mengikuti area yang Anda geser.',
+      underline: 'Geser melewati teks yang ingin digarisbawahi.',
+      strike: 'Geser melewati teks yang ingin dicoret.',
+      cover: 'Geser untuk menutup area. Isi di bawahnya tidak terhapus dari file.',
+      crop: 'Geser area yang ingin ditampilkan. Bagian lain disembunyikan, bukan dihapus.',
+      watermark: 'Tampil di tengah setiap halaman.',
+      numbers: 'Nomor mengikuti urutan halaman yang tersisa.',
+    },
+    item: {
+      text: 'Teks',
+      image: 'Gambar',
+      cover: 'Kotak penutup',
+      mark: 'Tanda teks',
+      ink: 'Coretan',
+    },
+    removeItem: 'Hapus',
+    rotateLeft: 'Putar halaman ke kiri',
+    rotateRight: 'Putar halaman ke kanan',
+    removePage: 'Hapus halaman ini',
+    cropAll: 'Terapkan ke semua halaman',
+    cropRemove: 'Batalkan crop',
+    numbersAdd: 'Tambahkan nomor halaman',
+    numbersRemove: 'Hapus nomor halaman',
+    fields: {
+      text: 'Isi teks',
+      textHint: 'Ketik di sini',
+      font: 'Huruf',
+      size: 'Ukuran (pt)',
+      color: 'Warna',
+      opacity: (percent: number) => `Kepekatan ${percent}%`,
+      bold: 'Tebal',
+      width: 'Tebal garis (pt)',
+      diagonal: 'Miring',
+      place: 'Posisi',
+      start: 'Mulai dari',
+      withTotal: 'Sertakan jumlah halaman',
+    },
+    fonts: { sans: 'Tanpa kait (mirip Arial)', serif: 'Berkait (mirip Times)', mono: 'Mesin tik' },
+    places: {
+      'top-left': 'Kiri atas',
+      'top-center': 'Tengah atas',
+      'top-right': 'Kanan atas',
+      'bottom-left': 'Kiri bawah',
+      'bottom-center': 'Tengah bawah',
+      'bottom-right': 'Kanan bawah',
+    },
+    signature: {
+      title: 'Tanda tangan',
+      hint: 'Tanda tangani di kotak ini dengan mouse, jari, atau pena.',
+      pad: 'Area tanda tangan',
+      inks: ['Tinta hitam', 'Tinta biru'],
+      clear: 'Bersihkan',
+      upload: 'Pakai gambar',
+      note: 'Ini gambar tanda tangan, bukan tanda tangan digital bersertifikat.',
+      cancel: 'Batal',
+      use: 'Pakai',
+    },
+    wrongPicture: 'Pakai gambar JPG atau PNG.',
+    unsupported: (characters: string) =>
+      `Karakter ini belum didukung font editor: ${characters}. Hapus dulu sebelum menyimpan.`,
+    fontsFailed: 'Font editor gagal dimuat.',
+  },
+  ocr: {
+    languages: 'Bahasa dokumen',
+    languagesHint: 'Pilih yang benar-benar dipakai. Bahasa tambahan memperlambat proses.',
+    unavailable: 'Layanan OCR sedang tidak aktif. Coba lagi sebentar lagi.',
+    notes: (max: number) => [
+      'Hasilnya PDF yang tampilannya sama tetapi teksnya bisa dicari dan disalin, ditambah file TXT.',
+      'Halaman miring diluruskan hanya saat dibaca. Scan buram, foto gelap, dan tulisan tangan sering salah baca.',
+      'Halaman yang sudah punya teks tidak diubah.',
+      `Paling banyak ${max} halaman per dokumen. Setiap halaman butuh beberapa detik.`,
+    ],
+    run: 'Kenali teks',
+    confidence: (percent: number) => `Keyakinan rata-rata ${percent}%.`,
+    good: 'Kemungkinan besar terbaca baik.',
+    doubtful: 'Banyak kata yang mungkin salah.',
+    confidenceNote:
+      'Angka ini perkiraan mesin OCR, bukan jaminan. Periksa lagi nama, angka, dan tanggal.',
+    low: (pages: string) => `Halaman ${pages}: sulit dibaca, perlu diperiksa.`,
+    empty: (pages: string) => `Halaman ${pages}: kosong atau tidak ada teks yang terbaca.`,
+    kept: (pages: string) => `Halaman ${pages}: sudah punya teks, jadi tidak diubah.`,
+    straightened: (pages: string) => `Halaman ${pages}: miring, diluruskan sebelum dibaca.`,
+  },
   results: {
     ready: 'File siap diunduh',
     readyCount: (count: number) => `${count} file siap diunduh`,
@@ -386,6 +507,13 @@ export const id = {
         'Dokumen ini berisi gambar hasil scan tanpa teks, jadi belum bisa diubah menjadi dokumen editable. Teksnya harus dikenali dulu dengan OCR.',
       NO_TABLES: () =>
         'Tidak ada tabel yang terdeteksi di dokumen ini, jadi tidak ada yang bisa dipindahkan ke Excel.',
+      ALREADY_HAS_TEXT: () =>
+        'Dokumen ini sudah punya teks yang bisa dicari, jadi tidak perlu OCR.',
+      NO_TEXT_FOUND: () =>
+        'Tidak ada teks yang terbaca. Halamannya mungkin kosong, terlalu buram, atau berupa tulisan tangan.',
+      LANGUAGE_UNAVAILABLE: () => 'Bahasa ini tidak tersedia di server. Pilih bahasa lain.',
+      UNSUPPORTED_TEXT: () =>
+        'Ada karakter yang belum didukung font editor. Hapus lalu simpan lagi.',
       IMAGE_TOO_LARGE: () =>
         'Ukuran gambar terlalu besar untuk diolah. Pakai resolusi yang lebih rendah.',
       PROCESSING_TIMEOUT: () =>

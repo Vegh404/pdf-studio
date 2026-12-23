@@ -68,8 +68,10 @@ File content, extension, and Content-Type must agree. After expiry every job end
 | PDF to Excel | `{"tool":"pdf-to-xlsx","numbers":"auto"}`; other number styles: `indonesian`, `english` |
 | Images to PDF | `{"tool":"image-to-pdf","file_ids":["…"],"page_size":"fit"}`; other size: `a4` |
 | PDF to images | `{"tool":"pdf-to-image","format":"jpeg","dpi":150,"ranges":[]}`; other format: `png`. Empty `ranges` means all pages. |
+| Edit | See [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md#request) |
+| OCR | `{"tool":"ocr","languages":["ind","eng"]}` |
 
-- **Documents are only processed while `pdf-studio-worker` is running.** The API never opens document contents. The worker needs qpdf, LibreOffice, and PDFium, located through `QPDF_PATH`, `SOFFICE_PATH`, and `PDFIUM_PATH`. It refuses to start if one is missing.
+- **Documents are only processed while `pdf-studio-worker` is running.** The API never opens document contents. The worker needs qpdf, LibreOffice, PDFium, and Tesseract, located through `QPDF_PATH`, `SOFFICE_PATH`, `PDFIUM_PATH`, `TESSERACT_PATH`, and `TESSDATA_PATH`. It refuses to start if one is missing.
 - `SOFFICE_PATH` must point to `soffice.bin`. The `soffice` launcher starts a second process that would survive a cancelled job.
 - Every engine runs as a child process with a time and disk limit. Cancelling a job kills it immediately.
 - Results are opened again and checked before they can be downloaded.
@@ -79,7 +81,7 @@ File content, extension, and Content-Type must agree. After expiry every job end
 - Bookmarks and document metadata are not kept when merging, splitting, or deleting pages.
 - Compression only touches 8-bit RGB and grayscale images. If the result is not smaller, the job fails with `NOT_SMALLER`.
 
-Conversion details and limits are described in [CONVERSION.md](CONVERSION.md).
+Details and limits are described in [CONVERSION.md](CONVERSION.md) and [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md).
 
 ## Interface languages
 
@@ -115,7 +117,7 @@ Migrations run at startup when `RUN_MIGRATIONS=true`. To run them separately: `c
 cd backend
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked      # needs the database and all three engines
+cargo test --workspace --locked      # needs the database and all four engines
 
 cd ..\frontend
 npm run format:check
@@ -134,13 +136,14 @@ On Windows, keep `STORAGE_ROOT` short. LibreOffice creates deeply nested files i
 docker compose -f compose.dev.yaml up --build
 ```
 
-Set `POSTGRES_PASSWORD` in `.env` first. This Compose file **has never been run**, because the development computer has no Docker. It installs LibreOffice from Debian, which is older than the version used in the tests.
+Set `POSTGRES_PASSWORD` in `.env` first. This Compose file **has never been run**, because the development computer has no Docker. It installs LibreOffice and Tesseract from Debian, which are older than the versions used in the tests.
 
 ## Tool location
 
-Rust, MinGW, qpdf, LibreOffice, PDFium, the npm cache, and the development PostgreSQL data live in `D:\Software\tools`. If they are moved, set the environment variable `PDF_STUDIO_TOOLS` to the new location and update the engine paths in `.env`.
+Rust, MinGW, qpdf, LibreOffice, PDFium, Tesseract, the npm cache, and the development PostgreSQL data live in `D:\Software\tools`. If they are moved, set the environment variable `PDF_STUDIO_TOOLS` to the new location and update the engine paths in `.env`.
 
 - LibreOffice: `msiexec /a <file>.msi /qn TARGETDIR=<folder>` unpacks the official MSI without installing it.
 - PDFium: prebuilt libraries from [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries), release `chromium/8206`.
+- Tesseract: the official Windows installer can be unpacked with 7-Zip. The language files `eng` and `ind` come from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast); `osd` is needed to recognize turned pages.
 
 Compare the checksum of every download with the published one.

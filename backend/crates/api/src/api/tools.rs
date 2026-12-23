@@ -1,7 +1,10 @@
+use std::time::Duration;
+
 use axum::{Json, extract::State};
 use pdf_studio_core::{
     models::Tool,
     processing::{TOOLS, options::MAX_OUTPUT_FILES},
+    repositories,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -22,11 +25,23 @@ pub struct Limits {
     pub retention_minutes: u32,
     pub max_pages_per_job: u32,
     pub max_output_files: u32,
+    pub ocr_max_pages: u32,
+    /// Kode bahasa Tesseract yang terpasang. Kosong berarti OCR sedang tidak tersedia.
+    pub ocr_languages: Vec<String>,
 }
+
+/// Worker yang diam selama ini dianggap mati.
+const WORKER_SILENCE: Duration = Duration::from_secs(60);
 
 /// Daftar tool beserta ketersediaannya dan batas yang berlaku.
 #[utoipa::path(get, path = "/api/tools", responses((status = 200, body = ToolList)))]
 pub async fn list(State(state): State<AppState>) -> Json<ToolList> {
+    let ocr_languages = repositories::ocr_languages(&state.pool, WORKER_SILENCE)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(detail = %error, "OCR languages are unknown");
+            Vec::new()
+        });
     Json(ToolList {
         tools: TOOLS.to_vec(),
         limits: Limits {
@@ -36,6 +51,8 @@ pub async fn list(State(state): State<AppState>) -> Json<ToolList> {
             retention_minutes: state.config.retention.minutes(),
             max_pages_per_job: state.config.max_pages_per_job,
             max_output_files: MAX_OUTPUT_FILES,
+            ocr_max_pages: state.config.ocr_max_pages,
+            ocr_languages,
         },
     })
 }

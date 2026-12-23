@@ -63,6 +63,14 @@ pub enum AppError {
     NeedsOcr,
     #[error("no tables found")]
     NoTables,
+    #[error("every page already has text")]
+    AlreadyHasText,
+    #[error("no text was recognized")]
+    NoTextFound,
+    #[error("OCR language is not installed")]
+    LanguageUnavailable,
+    #[error("text uses characters the fonts do not have")]
+    UnsupportedText,
     #[error("image too large")]
     ImageTooLarge,
     #[error("processing timed out")]
@@ -111,6 +119,10 @@ impl AppError {
             Self::NotSmaller => "NOT_SMALLER",
             Self::NeedsOcr => "NEEDS_OCR",
             Self::NoTables => "NO_TABLES",
+            Self::AlreadyHasText => "ALREADY_HAS_TEXT",
+            Self::NoTextFound => "NO_TEXT_FOUND",
+            Self::LanguageUnavailable => "LANGUAGE_UNAVAILABLE",
+            Self::UnsupportedText => "UNSUPPORTED_TEXT",
             Self::ImageTooLarge => "IMAGE_TOO_LARGE",
             Self::ProcessingTimeout => "PROCESSING_TIMEOUT",
             Self::ProcessingFailed(_) => "PROCESSING_FAILED",
@@ -200,6 +212,22 @@ impl AppError {
             Self::NoTables => {
                 "Tidak ada tabel yang terdeteksi di dokumen ini, jadi tidak ada yang bisa \
                  dipindahkan ke Excel."
+                    .into()
+            }
+            Self::AlreadyHasText => {
+                "Semua halaman dokumen ini sudah memiliki teks yang bisa dicari, jadi OCR tidak \
+                 diperlukan."
+                    .into()
+            }
+            Self::NoTextFound => {
+                "Tidak ada teks yang bisa dikenali di dokumen ini. Halamannya mungkin kosong atau \
+                 kualitas scan-nya terlalu rendah."
+                    .into()
+            }
+            Self::LanguageUnavailable => "Bahasa OCR yang dipilih tidak terpasang.".into(),
+            Self::UnsupportedText => {
+                "Ada karakter yang belum didukung editor, misalnya emoji atau aksara Arab dan \
+                 Mandarin."
                     .into()
             }
             Self::ImageTooLarge => {

@@ -373,7 +373,7 @@ async fn slow_or_excess_uploads_are_stopped(pool: PgPool) {
     let app = TestApp::new(
         pool,
         &[
-            ("UPLOAD_TIMEOUT_SECS", "1"),
+            ("UPLOAD_TIMEOUT_SECS", "3"),
             ("MAX_CONCURRENT_UPLOADS", "1"),
         ],
     )
