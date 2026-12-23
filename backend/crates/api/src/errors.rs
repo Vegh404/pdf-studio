@@ -1,0 +1,63 @@
+//! Bentuk error HTTP yang sama untuk seluruh API.
+
+use axum::{
+    Json,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use pdf_studio_core::errors::AppError;
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use crate::middleware::current_request_id;
+
+#[derive(Serialize, ToSchema)]
+pub struct ErrorResponse {
+    pub error: ErrorBody,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct ErrorBody {
+    #[schema(example = "NOT_FOUND")]
+    pub code: &'static str,
+    pub message: &'static str,
+    pub request_id: String,
+}
+
+pub struct ApiError(pub AppError);
+
+impl From<AppError> for ApiError {
+    fn from(error: AppError) -> Self {
+        Self(error)
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let status = match &self.0 {
+            AppError::NotFound => StatusCode::NOT_FOUND,
+            AppError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        if status.is_server_error() {
+            tracing::error!(code = self.0.code(), detail = %self.0, "request failed");
+        }
+        let body = ErrorResponse {
+            error: ErrorBody {
+                code: self.0.code(),
+                message: self.0.public_message(),
+                request_id: current_request_id(),
+            },
+        };
+        (status, Json(body)).into_response()
+    }
+}
+
+pub async fn not_found() -> ApiError {
+    AppError::NotFound.into()
+}
+
+pub async fn method_not_allowed() -> ApiError {
+    AppError::MethodNotAllowed.into()
+}

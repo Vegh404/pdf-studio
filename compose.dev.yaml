@@ -1,0 +1,69 @@
+# Development: docker compose -f compose.dev.yaml up --build
+name: pdf-studio-dev
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: pdf_studio
+      POSTGRES_DB: pdf_studio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env, hanya huruf dan angka}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pdf_studio -d pdf_studio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/dev/api.Dockerfile
+    environment:
+      APP_ENV: development
+      API_HOST: 0.0.0.0
+      API_PORT: 8080
+      DATABASE_URL: postgres://pdf_studio:${POSTGRES_PASSWORD}@postgres:5432/pdf_studio
+      RUN_MIGRATIONS: "true"
+      STORAGE_ROOT: /data/jobs
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      MAX_FILES_PER_JOB: ${MAX_FILES_PER_JOB:-20}
+      RETENTION_MINUTES: ${RETENTION_MINUTES:-30}
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      LOG_FORMAT: pretty
+    volumes:
+      - ./backend:/app/backend:ro
+      - cargo_cache:/cache
+      - job_data:/data/jobs
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # Kompilasi pertama membutuhkan waktu lama.
+      start_period: 15m
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/dev/frontend.Dockerfile
+    environment:
+      DEV_API_PROXY: http://api:8080
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  cargo_cache:
+  job_data:

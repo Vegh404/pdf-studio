@@ -1,0 +1,90 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from './AppRoutes';
+
+const TOOLS = {
+  tools: [
+    {
+      id: 'merge',
+      name: 'Gabung PDF',
+      description: 'Satukan.',
+      category: 'organize',
+      status: 'coming_soon',
+    },
+    {
+      id: 'docx-to-pdf',
+      name: 'Word ke PDF',
+      description: 'Ubah DOCX.',
+      category: 'convert',
+      status: 'coming_soon',
+    },
+  ],
+  limits: { max_upload_bytes: 1, max_files_per_job: 1, retention_minutes: 30 },
+};
+
+function open(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+describe('halaman tools', () => {
+  it('menampilkan dan menyaring tool tanpa tombol palsu', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => respond(TOOLS)),
+    );
+    open('/tools');
+    expect(await screen.findByText('Gabung PDF')).toBeInTheDocument();
+    expect(screen.getAllByText('Segera hadir')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /Gabung PDF/ })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Cari tool'), { target: { value: 'word' } });
+    expect(screen.queryByText('Gabung PDF')).not.toBeInTheDocument();
+    expect(screen.getByText('Word ke PDF')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Cari tool'), { target: { value: 'xyz' } });
+    expect(screen.getByText(/Tidak ada tool yang cocok/)).toBeInTheDocument();
+  });
+
+  it('menampilkan pesan API lalu pulih setelah dicoba lagi', async () => {
+    const error = { error: { code: 'SERVICE_UNAVAILABLE', message: 'Layanan sibuk.' } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(respond(error, 503)).mockResolvedValueOnce(respond(TOOLS)),
+    );
+    open('/tools');
+    expect(await screen.findByText('Layanan sibuk.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
+    expect(await screen.findByText('Gabung PDF')).toBeInTheDocument();
+  });
+
+  it('menjelaskan ketika server tidak terjangkau', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('failed')));
+    open('/tools');
+    expect(await screen.findByText(/Server tidak dapat dihubungi/)).toBeInTheDocument();
+  });
+});
+
+describe('kerangka aplikasi', () => {
+  it('menyimpan pilihan tema', () => {
+    open('/');
+    fireEvent.click(screen.getByRole('button', { name: 'Gunakan tema gelap' }));
+    expect(document.documentElement).toHaveClass('dark');
+    expect(localStorage.getItem('pdf-studio-theme')).toBe('dark');
+  });
+
+  it('menangani alamat yang tidak dikenal', () => {
+    open('/tidak-ada');
+    expect(screen.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeInTheDocument();
+  });
+});

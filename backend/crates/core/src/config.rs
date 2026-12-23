@@ -1,0 +1,279 @@
+//! Konfigurasi dari environment, divalidasi seluruhnya saat startup.
+
+use std::{fmt::Display, net::IpAddr, path::PathBuf, str::FromStr, time::Duration};
+
+use thiserror::Error;
+
+use crate::{auth::Secret, cleanup::Retention};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppEnv {
+    Development,
+    Production,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogFormat {
+    Pretty,
+    Json,
+}
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub env: AppEnv,
+    pub host: IpAddr,
+    pub port: u16,
+    pub database_url: Secret,
+    pub database_max_connections: u32,
+    pub database_acquire_timeout: Duration,
+    pub run_migrations: bool,
+    pub storage_root: PathBuf,
+    pub max_upload_bytes: u64,
+    pub max_files_per_job: u32,
+    pub retention: Retention,
+    pub cors_allowed_origins: Vec<String>,
+    pub log_format: LogFormat,
+    pub log_filter: String,
+}
+
+/// Semua masalah dilaporkan sekaligus. Pesan tidak memuat nilai variabel,
+/// karena nilainya bisa berisi password.
+#[derive(Debug, Error, PartialEq, Eq)]
+#[error("konfigurasi tidak valid:\n  - {}", .0.join("\n  - "))]
+pub struct ConfigError(pub Vec<String>);
+
+struct Reader<F> {
+    lookup: F,
+    problems: Vec<String>,
+}
+
+impl<F: Fn(&str) -> Option<String>> Reader<F> {
+    fn raw(&self, key: &str) -> Option<String> {
+        (self.lookup)(key)
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    }
+
+    fn required(&mut self, key: &str) -> String {
+        self.raw(key).unwrap_or_else(|| {
+            self.problems.push(format!("{key} wajib diisi"));
+            String::new()
+        })
+    }
+
+    fn parse<T: FromStr>(&mut self, key: &str, default: T) -> T {
+        match self.raw(key).map(|v| v.parse::<T>()) {
+            None => default,
+            Some(Ok(value)) => value,
+            Some(Err(_)) => {
+                self.problems
+                    .push(format!("{key} memiliki format yang salah"));
+                default
+            }
+        }
+    }
+
+    fn in_range<T>(&mut self, key: &str, default: T, min: T, max: T) -> T
+    where
+        T: FromStr + PartialOrd + Display + Copy,
+    {
+        let value = self.parse(key, default);
+        if value < min || value > max {
+            self.problems
+                .push(format!("{key} harus antara {min} dan {max}"));
+            return default;
+        }
+        value
+    }
+
+    fn choice<T: Copy>(&mut self, key: &str, default: T, options: &[(&str, T)]) -> T {
+        let Some(value) = self.raw(key) else {
+            return default;
+        };
+        if let Some((_, found)) = options.iter().find(|(name, _)| *name == value) {
+            return *found;
+        }
+        let names: Vec<_> = options.iter().map(|(name, _)| *name).collect();
+        self.problems
+            .push(format!("{key} harus salah satu dari: {}", names.join(", ")));
+        default
+    }
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(|key| std::env::var(key).ok())
+    }
+
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let mut r = Reader {
+            lookup,
+            problems: Vec::new(),
+        };
+
+        let env = r.choice(
+            "APP_ENV",
+            AppEnv::Production,
+            &[
+                ("development", AppEnv::Development),
+                ("production", AppEnv::Production),
+            ],
+        );
+
+        let database_url = r.required("DATABASE_URL");
+        if !database_url.is_empty()
+            && !["postgres://", "postgresql://"]
+                .iter()
+                .any(|p| database_url.starts_with(p))
+        {
+            r.problems
+                .push("DATABASE_URL harus berupa URL postgres://".into());
+        }
+
+        let storage_root = PathBuf::from(r.required("STORAGE_ROOT"));
+        if !storage_root.as_os_str().is_empty()
+            && (!storage_root.is_absolute() || storage_root.parent().is_none())
+        {
+            r.problems
+                .push("STORAGE_ROOT harus path absolut dan bukan root filesystem".into());
+        }
+
+        let retention_minutes = r.in_range(
+            "RETENTION_MINUTES",
+            crate::cleanup::MAX_RETENTION_MINUTES,
+            crate::cleanup::MIN_RETENTION_MINUTES,
+            crate::cleanup::MAX_RETENTION_MINUTES,
+        );
+        let retention = Retention::from_minutes(retention_minutes);
+
+        let cors_allowed_origins: Vec<String> = r
+            .raw("CORS_ALLOWED_ORIGINS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|origin| origin.trim().to_owned())
+            .filter(|origin| !origin.is_empty())
+            .collect();
+        for origin in &cors_allowed_origins {
+            let https = origin.starts_with("https://");
+            let dev_http = env == AppEnv::Development && origin.starts_with("http://");
+            if !(https || dev_http) || origin.ends_with('/') || origin.contains('*') {
+                r.problems.push(
+                    "CORS_ALLOWED_ORIGINS harus berisi origin https:// tanpa wildcard atau garis \
+                     miring penutup (http:// hanya untuk development)"
+                        .into(),
+                );
+                break;
+            }
+        }
+
+        let max_upload_mb: u64 = r.in_range("MAX_UPLOAD_MB", 50, 1, 1024);
+        let config = Self {
+            env,
+            host: r.parse("API_HOST", IpAddr::from([127, 0, 0, 1])),
+            port: r.in_range("API_PORT", 8080, 1, u16::MAX),
+            database_url: Secret::new(database_url),
+            database_max_connections: r.in_range("DATABASE_MAX_CONNECTIONS", 10, 1, 200),
+            database_acquire_timeout: Duration::from_secs(r.in_range(
+                "DATABASE_ACQUIRE_TIMEOUT_SECS",
+                5,
+                1,
+                60,
+            )),
+            run_migrations: r.parse("RUN_MIGRATIONS", false),
+            storage_root,
+            max_upload_bytes: max_upload_mb * 1024 * 1024,
+            max_files_per_job: r.in_range("MAX_FILES_PER_JOB", 20, 1, 100),
+            retention: match retention {
+                Some(value) => value,
+                None => return Err(ConfigError(r.problems)),
+            },
+            cors_allowed_origins,
+            log_format: r.choice(
+                "LOG_FORMAT",
+                LogFormat::Json,
+                &[("pretty", LogFormat::Pretty), ("json", LogFormat::Json)],
+            ),
+            log_filter: r.raw("LOG_FILTER").unwrap_or_else(|| "info".into()),
+        };
+
+        if r.problems.is_empty() {
+            Ok(config)
+        } else {
+            Err(ConfigError(r.problems))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    fn load(overrides: &[(&str, &str)]) -> Result<Config, ConfigError> {
+        let root = if cfg!(windows) {
+            "C:/data/jobs"
+        } else {
+            "/data/jobs"
+        };
+        let mut vars = HashMap::from([
+            ("DATABASE_URL", "postgres://user:s3cret@localhost/db"),
+            ("STORAGE_ROOT", root),
+        ]);
+        vars.extend(overrides.iter().copied());
+        Config::from_lookup(|key| vars.get(key).map(|v| (*v).to_owned()))
+    }
+
+    #[test]
+    fn defaults_match_product_rules() {
+        let config = load(&[]).unwrap();
+        assert_eq!(config.env, AppEnv::Production);
+        assert_eq!(config.max_upload_bytes, 50 * 1024 * 1024);
+        assert_eq!(config.retention.minutes(), 30);
+        assert!(!config.run_migrations);
+    }
+
+    #[test]
+    fn reports_every_problem_without_leaking_values() {
+        let error = load(&[
+            ("DATABASE_URL", "mysql://user:s3cret@localhost/db"),
+            ("STORAGE_ROOT", "relative/path"),
+            ("API_PORT", "abc"),
+            ("LOG_FORMAT", "xml"),
+        ])
+        .unwrap_err();
+        assert_eq!(error.0.len(), 4);
+        assert!(!error.to_string().contains("s3cret"));
+    }
+
+    #[test]
+    fn retention_above_thirty_minutes_is_rejected() {
+        assert!(load(&[("RETENTION_MINUTES", "31")]).is_err());
+        assert_eq!(
+            load(&[("RETENTION_MINUTES", "10")])
+                .unwrap()
+                .retention
+                .minutes(),
+            10
+        );
+    }
+
+    #[test]
+    fn cors_requires_https_in_production() {
+        assert!(load(&[("CORS_ALLOWED_ORIGINS", "http://example.com")]).is_err());
+        assert!(load(&[("CORS_ALLOWED_ORIGINS", "*")]).is_err());
+        assert!(load(&[("CORS_ALLOWED_ORIGINS", "https://a.id, https://b.id")]).is_ok());
+        assert!(
+            load(&[
+                ("APP_ENV", "development"),
+                ("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+            ])
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn debug_output_hides_database_password() {
+        assert!(!format!("{:?}", load(&[]).unwrap()).contains("s3cret"));
+    }
+}

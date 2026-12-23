@@ -1,0 +1,7 @@
+.env
+/var/
+/backend/target/
+node_modules/
+/frontend/dist/
+/frontend/coverage/
+*.log

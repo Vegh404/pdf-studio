@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Komponen memakai nama peran, bukan warna langsung. */
+:root {
+  --canvas: #f5f7fc;
+  --surface: #ffffff;
+  --line: #dce2f0;
+  --ink: #111a36;
+  --muted: #54607f;
+  --brand: #2446e8;
+  --on-brand: #ffffff;
+  --convert: #1f5fd6;
+  --organize: #d43a2a;
+  --optimize: #0b7d5b;
+  --edit: #a35a00;
+  --ocr: #a02c86;
+  --shadow: 0 1px 2px rgb(17 26 54 / 0.05), 0 12px 32px -16px rgb(17 26 54 / 0.18);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #0c1226;
+  --surface: #151d38;
+  --line: #2a3558;
+  --ink: #eef2ff;
+  --muted: #a5b0d0;
+  --brand: #8ea4ff;
+  --on-brand: #0c1226;
+  --convert: #7fb0ff;
+  --organize: #ff8f80;
+  --optimize: #4fd3a5;
+  --edit: #ffb95c;
+  --ocr: #f08fd8;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 32px -16px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-convert: var(--convert);
+  --color-organize: var(--organize);
+  --color-optimize: var(--optimize);
+  --color-edit: var(--edit);
+  --color-ocr: var(--ocr);
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 3px;
+  }
+}
