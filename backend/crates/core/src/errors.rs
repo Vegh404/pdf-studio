@@ -89,6 +89,18 @@ pub enum AppError {
     Busy,
     #[error("service unavailable: {0}")]
     Unavailable(String),
+    #[error("wrong username or password")]
+    InvalidLogin,
+    #[error("not signed in")]
+    NotSignedIn,
+    #[error("not allowed for this role")]
+    Forbidden,
+    #[error("too many login attempts")]
+    TooManyAttempts,
+    #[error("current password is wrong")]
+    WrongPassword,
+    #[error("new password has the wrong length")]
+    WeakPassword,
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -130,6 +142,12 @@ impl AppError {
             Self::UploadTimeout => "UPLOAD_TIMEOUT",
             Self::Busy => "SERVER_BUSY",
             Self::Unavailable(_) => "SERVICE_UNAVAILABLE",
+            Self::InvalidLogin => "INVALID_LOGIN",
+            Self::NotSignedIn => "NOT_SIGNED_IN",
+            Self::Forbidden => "FORBIDDEN",
+            Self::TooManyAttempts => "TOO_MANY_ATTEMPTS",
+            Self::WrongPassword => "WRONG_PASSWORD",
+            Self::WeakPassword => "WEAK_PASSWORD",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -245,6 +263,14 @@ impl AppError {
             Self::Unavailable(_) => {
                 "Layanan sedang tidak tersedia. Coba lagi sebentar lagi.".into()
             }
+            Self::InvalidLogin => "Nama akun atau password salah.".into(),
+            Self::NotSignedIn => "Sesi sudah berakhir. Masuk lagi untuk melanjutkan.".into(),
+            Self::Forbidden => "Akun ini hanya boleh melihat, tidak boleh mengubah.".into(),
+            Self::TooManyAttempts => {
+                "Terlalu banyak percobaan masuk. Tunggu lima menit lalu coba lagi.".into()
+            }
+            Self::WrongPassword => "Password yang sekarang salah.".into(),
+            Self::WeakPassword => "Password baru harus 12 sampai 200 karakter.".into(),
             Self::Internal(_) => "Terjadi kesalahan pada server. Coba lagi sebentar lagi.".into(),
         }
     }

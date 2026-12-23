@@ -88,8 +88,12 @@ pub async fn mark_uploading(
 }
 
 pub async fn cancel(tx: &mut PgConnection, id: Uuid) -> Result<(), AppError> {
+    // Hasil yang sudah ada tetap tercatat; pengguna hanya menghapus filenya lebih awal.
     sqlx::query(
-        "UPDATE processing_jobs SET status = 'cancelled', outcome = 'cancelled' WHERE id = $1",
+        "UPDATE processing_jobs
+         SET status = 'cancelled',
+             outcome = CASE WHEN status IN ('completed', 'failed') THEN status ELSE 'cancelled' END
+         WHERE id = $1",
     )
     .bind(id)
     .execute(tx)

@@ -14,6 +14,7 @@ import {
 } from '../../lib/api';
 import type { Dictionary, Message } from '../../lib/i18n';
 import { checkFile, maxFiles } from './files';
+import { ENDED, recall, remember } from './session';
 
 export interface UploadItem {
   key: string;
@@ -26,8 +27,6 @@ export interface UploadItem {
   file?: File;
   error?: Message;
 }
-
-const ENDED = new Set(['JOB_EXPIRED', 'JOB_CANCELLED', 'NOT_FOUND']);
 
 const fromServer = (file: JobFile): UploadItem => ({
   key: file.id,
@@ -44,32 +43,14 @@ const localDeadline = (job: Job) =>
     ? null
     : Date.now() + (Date.parse(job.expires_at) - Date.parse(job.server_time));
 
-function remember(key: string, jobId: string | null) {
-  try {
-    if (jobId) sessionStorage.setItem(key, jobId);
-    else sessionStorage.removeItem(key);
-  } catch {
-    // Tanpa penyimpanan, job tetap jalan tetapi tidak pulih setelah halaman dimuat ulang.
-  }
-}
-
-function recall(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 /** Mengelola satu job unggahan. File dikirim bergantian supaya urutannya sesuai pilihan. */
 export function useUploadJob(tool: Tool, limits: Limits) {
-  const storageKey = `pdf-studio-job-${tool.id}`;
   const [items, setItems] = useState<UploadItem[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
   const [notice, setNotice] = useState<Message | null>(null);
-  const [restoring, setRestoring] = useState(() => recall(storageKey) !== null);
+  const [restoring, setRestoring] = useState(() => recall(tool.id) !== null);
 
   const [clearing, setClearing] = useState(false);
 
@@ -88,9 +69,9 @@ export function useUploadJob(tool: Tool, limits: Limits) {
     (id: string | null) => {
       jobRef.current = id;
       setJobId(id);
-      remember(storageKey, id);
+      remember(tool.id, id);
     },
-    [storageKey],
+    [tool.id],
   );
 
   const stopUploads = useCallback(() => {
@@ -108,7 +89,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
   }, [adopt, stopUploads]);
 
   useEffect(() => {
-    const saved = recall(storageKey);
+    const saved = recall(tool.id);
     let active = true;
     if (saved) {
       getJob(saved)
@@ -121,7 +102,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
         .catch((error: unknown) => {
           if (!active) return;
           if (error instanceof ApiError && ENDED.has(error.code)) {
-            remember(storageKey, null);
+            remember(tool.id, null);
             if (error.code === 'JOB_EXPIRED') setExpired(true);
           } else {
             setNotice(() => errorMessage(error));
@@ -135,7 +116,7 @@ export function useUploadJob(tool: Tool, limits: Limits) {
       active = false;
       stopUploads();
     };
-  }, [adopt, stopUploads, storageKey]);
+  }, [adopt, stopUploads, tool.id]);
 
   const send = async (key: string, file: File, controller: AbortController, run: number) => {
     if (controller.signal.aborted) return;

@@ -94,7 +94,7 @@ function SingleFile({
   const Form = FORMS[toolId];
   if (error) {
     return (
-      <p role="alert" className="font-semibold text-organize">
+      <p role="alert" className="font-semibold text-danger">
         {error(t)}
       </p>
     );
@@ -172,7 +172,7 @@ export function ProcessPanel(props: Props) {
         />
       )}
       {!busy && error && (
-        <p role="alert" className="mt-4 font-semibold text-organize">
+        <p role="alert" className="mt-4 font-semibold text-danger">
           {error(t)}
         </p>
       )}

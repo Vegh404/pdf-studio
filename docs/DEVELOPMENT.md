@@ -38,6 +38,7 @@ Open <http://localhost:5173>. The frontend forwards `/api` to `http://127.0.0.1:
 | `/api/health/cleanup` | Automatic deletion: `up`, `degraded`, or `down` |
 | `/api/health/processing` | A processing worker is active; `503` if there is none |
 | `/api/tools` | Tools and limits |
+| `/api/stats` | Anonymous usage of the last 7 days, refreshed every 30 seconds |
 | `/api/openapi.json` | OpenAPI document |
 
 Stop the API and frontend with Ctrl+C, then run `.\scripts\db.ps1 stop`. The database has to be started again after a restart of the computer.
@@ -83,11 +84,23 @@ File content, extension, and Content-Type must agree. After expiry every job end
 
 Details and limits are described in [CONVERSION.md](CONVERSION.md) and [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md).
 
+## Admin dashboard
+
+Create an account, then sign in at <http://localhost:5173/admin>:
+
+```powershell
+. .\scripts\env.ps1
+cd backend
+cargo run -p pdf-studio-api -- create-admin <name>
+```
+
+The password is shown once. See [ADMIN_AND_PWA.md](ADMIN_AND_PWA.md).
+
 ## Interface languages
 
 The interface is in Indonesian and English. It starts in Indonesian when the browser language is Indonesian and in English otherwise; the header switch overrides this and is remembered in the browser.
 
-- Interface text lives in `frontend/src/lib/i18n/id.ts` and `en.ts`. `id.ts` defines the shape, so a key missing from `en.ts` fails the type check.
+- Interface text lives in `frontend/src/lib/i18n/id.ts` and `en.ts`, and in the `admin` folder next to them for the dashboard. `id.ts` defines the shape, so a key missing from `en.ts` fails the type check.
 - Tool names and descriptions are defined in both languages in `backend/crates/core/src/processing.rs` and served by `GET /api/tools`.
 - Errors are translated from their `code` and `params`. A new error code in `core/src/errors.rs` also needs an entry in both dictionaries; until then users see a general message. The `message` field in API responses is always in Indonesian.
 - Text kept in component state is stored as a `Message` function rather than a string, so it changes with the language.

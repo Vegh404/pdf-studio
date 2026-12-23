@@ -1,40 +1,54 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/caveat/latin-600.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens. Komponen memakai nama peran, bukan warna langsung. */
 :root {
-  --canvas: #f5f7fc;
+  --canvas: #f1f0ff;
   --surface: #ffffff;
-  --line: #dce2f0;
-  --ink: #111a36;
-  --muted: #54607f;
-  --brand: #2446e8;
+  --line: #dcd8f6;
+  --ink: #17135a;
+  --muted: #4d4a80;
+  --brand: #5b3df5;
   --on-brand: #ffffff;
-  --convert: #1f5fd6;
-  --organize: #d43a2a;
-  --optimize: #0b7d5b;
-  --edit: #a35a00;
-  --ocr: #a02c86;
-  --shadow: 0 1px 2px rgb(17 26 54 / 0.05), 0 12px 32px -16px rgb(17 26 54 / 0.18);
+  --convert: #1f55d6;
+  --organize: #0b5f2c;
+  --optimize: #0a6f7d;
+  --edit: #7a2be8;
+  --ocr: #c01b6a;
+  --danger: #a6182f;
+  --warn: #f58207;
+  /* Alas halaman: pemandangan yang ditutup selapis warna supaya teks tetap terbaca. */
+  --veil: rgb(240 240 255 / 0.3);
+  --glass: rgb(255 255 255 / 0.84);
+  --chart-1: #5b3df5;
+  --chart-2: #e0475b;
+  --shadow: 0 10px 34px -6px rgb(80 70 200 / 0.18);
 }
 
 .dark {
   color-scheme: dark;
-  --canvas: #0c1226;
-  --surface: #151d38;
-  --line: #2a3558;
-  --ink: #eef2ff;
-  --muted: #a5b0d0;
-  --brand: #8ea4ff;
-  --on-brand: #0c1226;
-  --convert: #7fb0ff;
-  --organize: #ff8f80;
-  --optimize: #4fd3a5;
-  --edit: #ffb95c;
-  --ocr: #f08fd8;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 32px -16px rgb(0 0 0 / 0.5);
+  --canvas: #15113a;
+  --surface: #1d1846;
+  --line: #3a3372;
+  --ink: #eeecff;
+  --muted: #b9b5e6;
+  --brand: #a594ff;
+  --on-brand: #15113a;
+  --convert: #8ab2ff;
+  --organize: #6fdc98;
+  --optimize: #5fd3e0;
+  --edit: #cda6ff;
+  --ocr: #ff94c8;
+  --danger: #ff8f9d;
+  --warn: #ffb45c;
+  --veil: rgb(14 10 45 / 0.8);
+  --glass: rgb(30 25 72 / 0.88);
+  --chart-1: #8f7bff;
+  --chart-2: #e8596b;
+  --shadow: 0 14px 34px -10px rgb(0 0 0 / 0.55);
 }
 
 @theme inline {
@@ -51,15 +65,85 @@
   --color-optimize: var(--optimize);
   --color-edit: var(--edit);
   --color-ocr: var(--ocr);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-glass: var(--glass);
+  --font-hand: 'Caveat', cursive;
   --shadow-card: var(--shadow);
 }
 
 @layer base {
+  html {
+    background: var(--canvas);
+  }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply font-sans text-ink antialiased;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(var(--veil), var(--veil)),
+      url('./assets/landscape.svg') center / cover;
   }
   :focus-visible {
     outline: 3px solid var(--brand);
     outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply border border-line/70 bg-glass shadow-card backdrop-blur-md;
+  }
+  .title-gradient {
+    background: linear-gradient(95deg, #1689ff, #5b3df5 60%, #9333ea);
+    background-clip: text;
+    color: transparent;
+  }
+  .dark .title-gradient {
+    background-image: linear-gradient(95deg, #5cb3ff, #a594ff 60%, #d08bff);
+  }
+  .button-main {
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full px-6 font-bold text-white transition-transform;
+    background: linear-gradient(95deg, #6d45fb, #4c2bdb);
+    box-shadow: 0 8px 22px -4px rgb(91 61 245 / 0.45);
+  }
+  .button-main:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+  /* Kartu tool memakai warna tool-nya sendiri lewat --tone. */
+  .tone-card {
+    background: linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--tone) 24%, var(--surface)),
+      color-mix(in srgb, var(--tone) 9%, var(--surface))
+    );
+    transition:
+      transform 0.18s,
+      box-shadow 0.18s;
+  }
+  .tone-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px -6px color-mix(in srgb, var(--tone) 35%, transparent);
+  }
+  .bob {
+    animation: bob 4s ease-in-out infinite;
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before {
+    animation: none !important;
+    transition: none !important;
   }
 }

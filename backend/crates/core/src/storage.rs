@@ -249,6 +249,15 @@ impl JobStorage {
         Ok(stale)
     }
 
+    /// Ukuran semua file sementara. File yang terhapus saat dihitung dilewati.
+    pub async fn total_size(&self) -> Result<u64, AppError> {
+        self.verify().await?;
+        let root = self.root.clone();
+        tokio::task::spawn_blocking(move || size_of(&root))
+            .await
+            .map_err(|_| AppError::Internal("storage size panicked".into()))
+    }
+
     /// Membuka file untuk dibaca setelah memastikan lokasinya di dalam workspace job.
     pub async fn open(&self, job_id: Uuid, relative_path: &str) -> Result<fs::File, AppError> {
         let path = self.resolve(job_id, relative_path).await?;

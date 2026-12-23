@@ -43,7 +43,7 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
       />
       {full && max === 1 && <p className="mt-3 text-sm text-muted">{t.upload.singleFile}</p>}
       {job.notice && (
-        <p role="alert" className="mt-4 font-semibold text-organize">
+        <p role="alert" className="mt-4 font-semibold text-danger">
           {job.notice(t)}
         </p>
       )}
@@ -61,7 +61,7 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
               type="button"
               disabled={job.settling}
               onClick={() => void job.reset()}
-              className="min-h-11 cursor-pointer text-sm font-bold text-organize hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 cursor-pointer text-sm font-bold text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t.upload.clear}
             </button>

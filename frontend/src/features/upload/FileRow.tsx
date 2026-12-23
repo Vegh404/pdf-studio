@@ -81,7 +81,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
           <p className="truncate font-semibold" title={item.name}>
             {item.name}
           </p>
-          <p className={`text-sm ${failed ? 'text-organize' : 'text-muted'}`}>
+          <p className={`text-sm ${failed ? 'text-danger' : 'text-muted'}`}>
             {details.filter(Boolean).join(' · ')}
           </p>
         </div>

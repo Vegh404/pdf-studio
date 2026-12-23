@@ -58,12 +58,16 @@ fn token_from(headers: &HeaderMap) -> Option<JobToken> {
     if let Some(value) = headers.get(header::AUTHORIZATION) {
         return JobToken::parse(value.to_str().ok()?.strip_prefix("Bearer ")?);
     }
+    cookie_token(headers, COOKIE_NAME)
+}
+
+pub fn cookie_token(headers: &HeaderMap, wanted: &str) -> Option<JobToken> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
-        .find(|(name, _)| *name == COOKIE_NAME)
+        .find(|(name, _)| *name == wanted)
         .and_then(|(_, value)| JobToken::parse(value))
 }

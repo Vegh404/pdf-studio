@@ -1,7 +1,9 @@
 //! Query database. Handler HTTP tidak menulis SQL sendiri.
 
+pub mod admin;
 pub mod cleanup;
 pub mod jobs;
+pub mod reports;
 pub mod tasks;
 
 use std::time::Duration;

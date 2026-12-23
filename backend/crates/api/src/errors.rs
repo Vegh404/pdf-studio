@@ -42,6 +42,9 @@ impl IntoResponse for ApiError {
         };
         let status = match error {
             AppError::NotFound => StatusCode::NOT_FOUND,
+            AppError::InvalidLogin | AppError::NotSignedIn => StatusCode::UNAUTHORIZED,
+            AppError::Forbidden => StatusCode::FORBIDDEN,
+            AppError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
             AppError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             AppError::InvalidRequest => StatusCode::BAD_REQUEST,
             AppError::JobExpired | AppError::JobCancelled => StatusCode::GONE,
@@ -68,6 +71,8 @@ impl IntoResponse for ApiError {
             | AppError::UnsupportedText
             | AppError::ImageTooLarge
             | AppError::EmptyFile
+            | AppError::WrongPassword
+            | AppError::WeakPassword
             | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::UploadTimeout => StatusCode::REQUEST_TIMEOUT,
             AppError::Busy | AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,

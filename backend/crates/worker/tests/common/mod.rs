@@ -192,6 +192,7 @@ impl Lab {
                 &self.pool,
                 &self.storage,
                 &self.config,
+                pdf_studio_core::services::admin::Settings::from_config(&self.config),
                 &job,
                 jobs::Purpose::Input,
                 received,

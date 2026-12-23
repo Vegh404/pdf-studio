@@ -437,7 +437,7 @@ export function EditorDialog(props: Props) {
             <button
               type="button"
               onClick={() => removeItem(chosen.id)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold text-organize hover:underline"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold text-danger hover:underline"
             >
               <Trash2 size={16} aria-hidden />
               {t.editor.removeItem}
@@ -603,7 +603,7 @@ export function EditorDialog(props: Props) {
         </div>
 
         {(problem || editor.fontsFailed) && (
-          <p role="alert" className="bg-organize/10 px-4 py-2 text-center font-semibold">
+          <p role="alert" className="bg-danger/10 px-4 py-2 text-center font-semibold">
             {problem ?? (
               <>
                 {t.editor.fontsFailed}{' '}

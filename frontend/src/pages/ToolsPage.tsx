@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { CATEGORIES, CATEGORY_ORDER } from '../features/tools/categories';
+import { useSearchParams } from 'react-router';
+import { CATEGORY_ORDER } from '../features/tools/categories';
 import { LoadError } from '../features/tools/LoadError';
 import { ToolCard } from '../features/tools/ToolCard';
 import { useTools } from '../features/tools/useTools';
@@ -12,10 +13,14 @@ export function ToolsPage() {
   const language = useLanguage();
   const { data, error, isPending, isFetching, refetch } = useTools();
   const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const chosen = CATEGORY_ORDER.find((category) => category === params.get('category'));
 
   const term = query.trim().toLowerCase();
-  const matches = (data?.tools ?? []).filter((tool) =>
-    `${tool.name[language]} ${tool.description[language]}`.toLowerCase().includes(term),
+  const matches = (data?.tools ?? []).filter(
+    (tool) =>
+      (!chosen || tool.category === chosen) &&
+      `${tool.name[language]} ${tool.description[language]}`.toLowerCase().includes(term),
   );
 
   return (
@@ -40,6 +45,24 @@ export function ToolsPage() {
           placeholder={t.tools.searchHint}
           className="h-12 w-full rounded-xl border border-line bg-surface pr-4 pl-11 placeholder:text-muted"
         />
+      </div>
+
+      <div role="group" aria-label={t.tools.filter} className="mt-4 flex flex-wrap gap-2">
+        {[undefined, ...CATEGORY_ORDER].map((category) => (
+          <button
+            key={category ?? 'all'}
+            type="button"
+            aria-pressed={category === chosen}
+            onClick={() => setParams(category ? { category } : {}, { replace: true })}
+            className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold transition-colors ${
+              category === chosen
+                ? 'border-brand bg-brand text-on-brand'
+                : 'border-line bg-glass hover:border-brand hover:text-brand'
+            }`}
+          >
+            {category ? t.tools.categories[category] : t.tools.everything}
+          </button>
+        ))}
       </div>
 
       {isPending && (
@@ -72,10 +95,7 @@ export function ToolsPage() {
         if (tools.length === 0) return null;
         return (
           <section key={category} aria-labelledby={`kategori-${category}`} className="mt-10">
-            <h2
-              id={`kategori-${category}`}
-              className={`text-lg font-bold ${CATEGORIES[category].text}`}
-            >
+            <h2 id={`kategori-${category}`} className="text-lg font-bold">
               {t.tools.categories[category]}
             </h2>
             <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

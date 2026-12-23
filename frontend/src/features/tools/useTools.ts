@@ -7,3 +7,8 @@ export function useTools() {
     queryFn: ({ signal }) => apiGet<ToolList>('/tools', signal),
   });
 }
+
+const DEFAULT_RETENTION = 30;
+
+/** Masa simpan yang sedang berlaku; admin bisa memperpendeknya. */
+export const useRetention = () => useTools().data?.limits.retention_minutes ?? DEFAULT_RETENTION;

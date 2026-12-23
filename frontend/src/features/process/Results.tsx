@@ -64,11 +64,7 @@ export function Results({ toolId, jobId, files, report }: Props) {
         <h2 id="hasil" className="text-lg font-bold">
           {outputs.length > 1 ? t.results.readyCount(outputs.length) : t.results.ready}
         </h2>
-        <a
-          href={downloadUrl(jobId, main.id)}
-          download
-          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand px-5 font-bold text-on-brand"
-        >
+        <a href={downloadUrl(jobId, main.id)} download className="button-main">
           <Download size={18} aria-hidden />
           {archive ? t.results.downloadAll : t.results.download}
         </a>

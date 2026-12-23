@@ -20,7 +20,7 @@ use pdf_studio_core::{
     models::{Job, JobFile, OcrReport},
     processing::options::ProcessOptions,
     repositories,
-    services::{self, jobs::Purpose},
+    services::{self, admin::Settings, jobs::Purpose},
     storage::ReceivedFile,
 };
 use serde::{Deserialize, Serialize};
@@ -268,10 +268,11 @@ async fn store(
         .try_acquire()
         .map_err(|_| AppError::Busy)?;
 
+    let settings = services::admin::settings(&state.pool, &state.config).await?;
     let time_limit = Instant::now() + state.config.upload_timeout;
     let received = timeout_at(
         time_limit.min(access.deadline),
-        receive(&state, access.job.id, form),
+        receive(&state, settings, access.job.id, form),
     )
     .await
     .map_err(|_| {
@@ -285,6 +286,7 @@ async fn store(
         &state.pool,
         &state.storage,
         &state.config,
+        settings,
         &access.job,
         purpose,
         received.file,
@@ -309,10 +311,11 @@ struct Received {
 
 async fn receive(
     state: &AppState,
+    settings: Settings,
     job_id: Uuid,
     mut form: Multipart,
 ) -> Result<Received, AppError> {
-    let max_bytes = state.config.max_upload_bytes;
+    let max_bytes = settings.max_upload_bytes;
     let rejected = |error: MultipartError| match error.status() {
         StatusCode::PAYLOAD_TOO_LARGE => AppError::FileTooLarge { max_bytes },
         _ => AppError::InvalidRequest,

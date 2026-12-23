@@ -1,9 +1,10 @@
 //! Endpoint publik.
 
-mod access;
+pub(crate) mod access;
 mod fonts;
-mod health;
+pub(crate) mod health;
 mod jobs;
+mod stats;
 mod tools;
 
 use axum::{
@@ -14,7 +15,8 @@ use axum::{
 use pdf_studio_core::config::Config;
 use utoipa::OpenApi;
 
-use crate::AppState;
+use crate::{AppState, admin};
+pub use stats::StatsCache;
 
 /// Ruang untuk header multipart di atas batas ukuran file.
 const MULTIPART_OVERHEAD: u64 = 64 * 1024;
@@ -34,6 +36,7 @@ const OPTIONS_BODY_LIMIT: usize = 3 * 1024 * 1024;
         health::cleanup,
         health::processing,
         tools::list,
+        stats::show,
         fonts::show,
         jobs::create,
         jobs::show,
@@ -50,7 +53,9 @@ const OPTIONS_BODY_LIMIT: usize = 3 * 1024 * 1024;
 struct ApiDoc;
 
 async fn openapi() -> Json<utoipa::openapi::OpenApi> {
-    Json(ApiDoc::openapi())
+    let mut document = ApiDoc::openapi();
+    document.merge(admin::AdminDoc::openapi());
+    Json(document)
 }
 
 pub fn router(config: &Config) -> Router<AppState> {
@@ -62,6 +67,8 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route("/health/cleanup", get(health::cleanup))
         .route("/health/processing", get(health::processing))
         .route("/tools", get(tools::list))
+        .route("/stats", get(stats::show))
+        .nest("/admin", admin::router())
         .route("/fonts/{id}", get(fonts::show))
         .route("/openapi.json", get(openapi))
         .route("/jobs", post(jobs::create))

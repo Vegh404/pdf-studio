@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "pdfAssets.ts"]
+  "include": ["vite.config.ts", "pdfAssets.ts", "pwa.ts"]
 }

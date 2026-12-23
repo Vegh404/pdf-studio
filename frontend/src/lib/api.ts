@@ -137,6 +137,16 @@ export type ProcessOptions =
   | { tool: 'image-to-pdf'; file_ids: string[]; page_size: PageSize }
   | { tool: 'pdf-to-image'; format: ImageFormat; dpi: number; ranges: PageRange[] };
 
+export interface Stats {
+  /** Urut dari hari terlama. */
+  days: { date: string; files: number }[];
+  files: number;
+  conversions: number;
+  edits: number;
+  /** 0 sampai 1. Kosong jika belum ada proses yang selesai. */
+  success_rate: number | null;
+}
+
 export class ApiError extends Error implements ErrorDetail {
   readonly code: string;
   readonly params: ErrorParams | undefined;
@@ -186,18 +196,18 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal });
 
-const post = <T>(path: string, body: unknown) =>
+export const apiSend = <T>(method: 'POST' | 'PUT', path: string, body: unknown) =>
   request<T>(path, {
-    method: 'POST',
+    method,
     // Bahasa menentukan nama file hasil.
     headers: { 'content-type': 'application/json', 'accept-language': getLanguage() },
     body: JSON.stringify(body),
   });
 
-export const createJob = (tool: string) => post<Job>('/jobs', { tool });
+export const createJob = (tool: string) => apiSend<Job>('POST', '/jobs', { tool });
 
 export const startProcess = (jobId: string, options: ProcessOptions) =>
-  post<Job>(`/jobs/${jobId}/process`, options);
+  apiSend<Job>('POST', `/jobs/${jobId}/process`, options);
 
 export interface JobDetail {
   job: Job;

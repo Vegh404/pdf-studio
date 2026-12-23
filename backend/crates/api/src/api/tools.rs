@@ -5,6 +5,7 @@ use pdf_studio_core::{
     models::Tool,
     processing::{TOOLS, options::MAX_OUTPUT_FILES},
     repositories,
+    services::admin::{self, Settings},
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -42,13 +43,19 @@ pub async fn list(State(state): State<AppState>) -> Json<ToolList> {
             tracing::warn!(detail = %error, "OCR languages are unknown");
             Vec::new()
         });
+    let settings = admin::settings(&state.pool, &state.config)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(detail = %error, "settings are unknown");
+            Settings::from_config(&state.config)
+        });
     Json(ToolList {
         tools: TOOLS.to_vec(),
         limits: Limits {
-            max_upload_bytes: state.config.max_upload_bytes,
+            max_upload_bytes: settings.max_upload_bytes,
             max_files_per_job: state.config.max_files_per_job,
             max_job_bytes: state.config.max_job_bytes,
-            retention_minutes: state.config.retention.minutes(),
+            retention_minutes: settings.retention.minutes(),
             max_pages_per_job: state.config.max_pages_per_job,
             max_output_files: MAX_OUTPUT_FILES,
             ocr_max_pages: state.config.ocr_max_pages,

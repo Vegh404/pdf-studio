@@ -9,6 +9,8 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+# Hash password admin.
+argon2 = "0.6"
 axum = { version = "0.8.9", features = ["multipart"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 dotenvy = "0.15"
@@ -58,6 +60,14 @@ debug = false
 
 # Tanpa optimasi, pengolahan gambar puluhan kali lebih lambat.
 [profile.dev.package.image]
+opt-level = 3
+debug = false
+
+[profile.dev.package.argon2]
+opt-level = 3
+debug = false
+
+[profile.dev.package.blake2]
 opt-level = 3
 debug = false
 

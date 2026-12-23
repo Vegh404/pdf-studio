@@ -1,7 +1,10 @@
 use std::{error::Error, net::SocketAddr, process::ExitCode};
 
 use pdf_studio_api::{AppState, build_router};
-use pdf_studio_core::{config::Config, database, telemetry, workers};
+use pdf_studio_core::{
+    config::Config, database, errors::AppError, repositories::admin::AdminRole, services,
+    telemetry, workers,
+};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -30,6 +33,26 @@ async fn run() -> Result<(), Box<dyn Error>> {
         Some("migrate") => {
             database::migrate(&pool).await?;
             tracing::info!("migrations applied");
+            return Ok(());
+        }
+        Some("create-admin") => {
+            let name = std::env::args()
+                .nth(2)
+                .ok_or("tulis nama akunnya: create-admin <nama> [--viewer]")?;
+            let role = match std::env::args().nth(3).as_deref() {
+                None => AdminRole::Admin,
+                Some("--viewer") => AdminRole::Viewer,
+                Some(_) => return Err("pilihan yang dikenal hanya --viewer".into()),
+            };
+            let password = services::admin::create_account(&pool, &name, role)
+                .await
+                .map_err(|error| match error {
+                    AppError::InvalidOptions(message) => message.to_owned(),
+                    other => other.to_string(),
+                })?;
+            println!("Akun    : {name}");
+            println!("Password: {}", password.expose());
+            println!("Simpan sekarang; password ini tidak bisa ditampilkan lagi.");
             return Ok(());
         }
         Some(other) => return Err(format!("perintah tidak dikenal: {other}").into()),

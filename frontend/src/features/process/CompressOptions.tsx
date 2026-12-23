@@ -22,7 +22,7 @@ export function CompressOptions({ disabled, onRun }: OptionsProps) {
         onChange={setPreset}
       />
       {preset !== 'light' && (
-        <p className="mt-4 rounded-xl bg-edit/12 px-4 py-3 text-sm leading-relaxed">
+        <p className="mt-4 rounded-xl bg-warn/12 px-4 py-3 text-sm leading-relaxed">
           {t.compress.lossy}
         </p>
       )}

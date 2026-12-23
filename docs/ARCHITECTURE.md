@@ -67,7 +67,7 @@ Licenses were checked on crates.io and npm on 23 December 2026. Exact versions a
 | sqlx | MIT/Apache-2.0 | PostgreSQL and migrations |
 | utoipa | MIT/Apache-2.0 | OpenAPI |
 | uuid | Apache-2.0/MIT | Identifiers |
-| argon2 (planned) | MIT/Apache-2.0 | Admin password hashing |
+| argon2 | MIT/Apache-2.0 | Admin password hashing |
 | lopdf | MIT | PDF structure |
 | pdfium-render | MIT/Apache-2.0 | Rendering and text positions |
 | image | MIT/Apache-2.0 | Images |
@@ -77,7 +77,7 @@ Licenses were checked on crates.io and npm on 23 December 2026. Exact versions a
 
 DOCX and PPTX are written directly as OOXML. The parts that are needed are small, and this avoids depending on an early-stage crate.
 
-**Frontend:** React, Vite, TypeScript 6, Tailwind CSS, lucide-react, pdfjs-dist, @tanstack/react-query, react-router, @dnd-kit, and vitest. The editor draws with SVG and needs no canvas library. Planned: recharts for the dashboard, and vite-plugin-pwa. All are MIT, ISC, or Apache-2.0.
+**Frontend:** React, Vite, TypeScript 6, Tailwind CSS, lucide-react, pdfjs-dist, @tanstack/react-query, react-router, @dnd-kit, and vitest. The editor draws with SVG and needs no canvas library. Charts are plain SVG, and the service worker is written by hand so that its caching rules stay easy to check. All are MIT, ISC, or Apache-2.0; the fonts use OFL-1.1.
 
 **External engines**
 
@@ -136,9 +136,10 @@ Editor content is written to the job workspace, not to the database. PDF passwor
 | `POST /api/jobs/{id}/process` | Start processing, with tool options and file order |
 | `GET /api/jobs/{id}/download/{file_id}` | Download |
 | `DELETE /api/jobs/{id}` | Cancel and delete a job |
-| `POST /api/admin/auth/login`, `/logout`; `GET /api/admin/auth/me` | Admin session (planned) |
-| `GET /api/admin/overview`, `/stats`, `/jobs`, `/errors`, `/system`, `/activity` | Dashboard (planned) |
-| `GET`, `PUT /api/admin/settings` | Settings (planned) |
+| `GET /api/stats` | Anonymous usage of the last 7 days |
+| `POST /api/admin/login`, `/logout`, `/password`; `GET /api/admin/me` | Admin session |
+| `GET /api/admin/overview`, `/jobs`, `/errors`, `/activity` | Dashboard |
+| `GET`, `PUT /api/admin/settings` | Upload limit and retention |
 
 Error format: `{"error":{"code":"TOO_MANY_FILES","message":"...","params":{"limit":20},"request_id":"..."}}`. `params` is present only when the message contains numbers: `limit`, and `file` for the position of the affected file. An expired job returns `410`. A wrong token and a missing job both return `404`, so the existence of a job is not revealed.
 
@@ -196,7 +197,7 @@ Processing again does not change `expires_at`.
 ## 9. Security
 
 - **Job token:** 256 random bits, stored as SHA-256. Browsers use a cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, and a path limited to that job. API clients can use a Bearer header.
-- **Admin (planned):** Argon2id, server-side sessions, limited login attempts, no default account. The first admin is created with a CLI command.
+- **Admin:** Argon2id, server-side sessions, limited login attempts, no default account. Accounts are created with a CLI command. See [ADMIN_AND_PWA.md](ADMIN_AND_PWA.md).
 - **Uploads:** size limit while streaming, limits on file count and job total, magic bytes, OOXML structure checks, zip bomb protection, page and pixel limits. Planned: refusing uploads when the disk is nearly full.
 - **Engine processes:** arguments as an array, empty environment, timeout, and disk limit. Planned: a separate non-root user with CPU, memory, and process limits.
 - **Worker container (planned):** read-only filesystem, no capabilities, and no internet access, so external links in documents cannot be fetched.

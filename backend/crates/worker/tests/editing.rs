@@ -142,6 +142,7 @@ async fn upload_image(lab: &Lab, job: &Job, content: &[u8]) -> Result<Uuid, AppE
         &lab.pool,
         &lab.storage,
         &lab.config,
+        pdf_studio_core::services::admin::Settings::from_config(&lab.config),
         job,
         purpose,
         received,

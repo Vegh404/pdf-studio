@@ -40,7 +40,7 @@ export function EditOptions({ pdf, jobId, ...rest }: OptionsProps) {
 
   if (failed) {
     return (
-      <p role="alert" className="font-semibold text-organize">
+      <p role="alert" className="font-semibold text-danger">
         {t.viewer.broken}
       </p>
     );

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Layout } from '../components/Layout';
 import { useText } from '../lib/i18n';
 import { HomePage } from '../pages/HomePage';
@@ -12,10 +13,22 @@ const ToolPage = lazy(() =>
   import('../pages/ToolPage').then((module) => ({ default: module.ToolPage })),
 );
 
+const AdminPage = lazy(() => import('../pages/AdminPage'));
+
 export function AppRoutes() {
   const t = useText();
   return (
     <Routes>
+      <Route
+        path="admin/:tab?"
+        element={
+          <ErrorBoundary>
+            <Suspense fallback={null}>
+              <AdminPage />
+            </Suspense>
+          </ErrorBoundary>
+        }
+      />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="tools" element={<ToolsPage />} />

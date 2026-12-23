@@ -29,7 +29,7 @@ impl fmt::Debug for Secret {
 
 const TOKEN_BYTES: usize = 32;
 
-/// Token akses job, 256 bit acak dalam bentuk heksadesimal. Database hanya menyimpan hash-nya.
+/// Token akses job atau sesi admin, 256 bit acak dalam bentuk heksadesimal. Database hanya menyimpan hash-nya.
 #[derive(Debug, Clone)]
 pub struct JobToken(Secret);
 

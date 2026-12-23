@@ -87,7 +87,7 @@ export function PdfToImages({ pdf, limits, disabled, onRun }: OptionsProps) {
           className="mt-2 block h-12 w-full rounded-xl border border-line bg-canvas px-4 font-semibold"
         />
       </label>
-      <p id="hasil-gambar" className={`text-sm ${error ? 'text-organize' : 'text-muted'}`}>
+      <p id="hasil-gambar" className={`text-sm ${error ? 'text-danger' : 'text-muted'}`}>
         {error ?? t.images.summary(count, pages)} {t.images.notEditable}
       </p>
       <RunButton

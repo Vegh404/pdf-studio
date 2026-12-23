@@ -36,7 +36,7 @@ export function OcrOptions({
   if (available.length === 0) {
     return (
       <>
-        <p role="alert" className="font-semibold text-organize">
+        <p role="alert" className="font-semibold text-danger">
           {t.ocr.unavailable}
         </p>
         <RunButton disabled={isFetching} onClick={() => void refetch()}>

@@ -46,7 +46,7 @@ export function Dropzone({ accept, multiple, hint, disabled, onFiles }: Props) {
         disabled={disabled}
         aria-describedby="batas-file"
         onClick={() => input.current?.click()}
-        className="mt-6 min-h-12 cursor-pointer rounded-xl bg-brand px-6 font-bold text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-6 button-main disabled:cursor-not-allowed disabled:opacity-50"
       >
         {t.upload.choose}
       </button>

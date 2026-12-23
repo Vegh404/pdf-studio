@@ -51,7 +51,7 @@ export function ToolPage() {
       </div>
       <p className="mt-3 text-lg text-muted">{tool.description[language]}</p>
       {tool.status === 'upload_only' && (
-        <p className="mt-6 rounded-2xl bg-edit/12 px-5 py-4 leading-relaxed">
+        <p className="mt-6 rounded-2xl bg-warn/12 px-5 py-4 leading-relaxed">
           <strong>{t.tools.uploadOnlyTitle}</strong> {t.tools.uploadOnlyBody}
         </p>
       )}

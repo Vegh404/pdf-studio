@@ -50,6 +50,8 @@ pub struct Config {
     pub process_timeout: Duration,
     pub max_pages_per_job: u32,
     pub retention: Retention,
+    /// Menentukan pergantian hari di statistik.
+    pub utc_offset_hours: i32,
     pub cors_allowed_origins: Vec<String>,
     pub log_format: LogFormat,
     pub log_filter: String,
@@ -238,6 +240,7 @@ impl Config {
                 Some(value) => value,
                 None => return Err(ConfigError(r.problems)),
             },
+            utc_offset_hours: r.in_range("UTC_OFFSET_HOURS", 7, -12, 14),
             cors_allowed_origins,
             log_format: r.choice(
                 "LOG_FORMAT",

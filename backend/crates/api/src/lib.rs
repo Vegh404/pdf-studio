@@ -8,7 +8,9 @@ pub mod middleware;
 use std::sync::Arc;
 
 use axum::Router;
-use pdf_studio_core::{config::Config, errors::AppError, storage::JobStorage};
+use pdf_studio_core::{
+    config::Config, errors::AppError, services::admin::LoginGuard, storage::JobStorage,
+};
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
@@ -18,6 +20,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub storage: JobStorage,
     pub upload_slots: Arc<Semaphore>,
+    pub logins: Arc<LoginGuard>,
+    pub stats: api::StatsCache,
 }
 
 impl AppState {
@@ -26,6 +30,8 @@ impl AppState {
             pool,
             storage: JobStorage::new(config.storage_root.clone()),
             upload_slots: Arc::new(Semaphore::new(config.max_concurrent_uploads)),
+            logins: Arc::default(),
+            stats: api::StatsCache::default(),
             config: Arc::new(config),
         }
     }

@@ -15,44 +15,104 @@ export const id = {
     download: (name: string) => `Unduh ${name}`,
     remove: (name: string) => `Hapus ${name}`,
   },
+  crash: {
+    title: 'Halaman ini gagal dimuat',
+    body: 'Koneksi mungkin terputus, atau ada versi baru. File Anda di server tidak terpengaruh.',
+    reload: 'Muat ulang',
+  },
   layout: {
     skip: 'Langsung ke konten',
+    offline:
+      'Anda sedang offline. Sambungkan internet untuk mengunggah, memproses, atau mengunduh file.',
     nav: 'Utama',
-    tools: 'Tools',
-    privacy: 'Privasi',
+    menu: 'Menu',
+    links: {
+      home: 'Beranda',
+      convert: 'Konversi',
+      edit: 'Editor',
+      merge: 'Gabung',
+      split: 'Pisah',
+      compress: 'Kompres',
+      ocr: 'OCR',
+      tools: 'Semua tool',
+    },
     privacyLong: 'Privasi dan masa simpan file',
     useLight: 'Gunakan tema terang',
     useDark: 'Gunakan tema gelap',
     language: 'Bahasa',
   },
   home: {
-    title: 'Semua urusan PDF, beres di satu studio.',
-    intro:
-      'Gabung, pisah, konversi, dan kompres dokumen langsung dari browser, tanpa membuat akun. Tambahkan teks dan tanda tangan, atau kenali tulisan di hasil scan.',
-    cta: 'Lihat daftar tool',
-    groupsTitle: 'Yang bisa Anda kerjakan',
-    groups: {
-      organize: {
-        title: 'Atur halaman',
-        body: 'Gabungkan beberapa PDF, pisahkan rentang, atau ambil halaman tertentu.',
-      },
-      convert: {
-        title: 'Konversi',
-        body: 'Word, Excel, PowerPoint, dan gambar ke PDF, serta arah sebaliknya.',
-      },
-      optimize: {
-        title: 'Optimasi',
-        body: 'Perkecil ukuran file dan bandingkan hasilnya sebelum mengunduh.',
-      },
-      edit: {
-        title: 'Edit dan OCR',
-        body: 'Tambahkan teks, sorotan, dan tanda tangan, atau jadikan hasil scan bisa dicari.',
-      },
+    pill: 'Tool PDF online gratis',
+    tagline: 'Semua urusan PDF, satu tempat',
+    intro: 'Ubah, edit, gabung, pisah, dan kompres PDF. Gratis dan tanpa akun!',
+    start: 'Mulai sekarang',
+    explore: 'Lihat semua tool',
+    note: ['Unggah,', 'proses,', 'lalu unduh!'],
+    mascot: 'Maskot PDF Studio mengedipkan mata dan mengulurkan tangan',
+    popularTitle: 'Tool populer',
+    popularIntro: 'Pilih tool untuk mulai',
+    viewAll: 'Lihat semua',
+    popular: {
+      convert: { name: 'Konversi PDF', body: 'Dari dan ke PDF' },
+      edit: { name: 'Editor PDF', body: 'Teks, gambar, tanda tangan' },
+      merge: { name: 'Gabung PDF', body: 'Satukan beberapa file' },
+      split: { name: 'Pisah PDF', body: 'Ambil halaman tertentu' },
+      compress: { name: 'Kompres PDF', body: 'Perkecil ukuran file' },
+      ocr: { name: 'OCR', body: 'Kenali teks hasil scan' },
     },
-    retentionTitle: 'Dokumen Anda hanya singgah 30 menit',
-    retentionBody:
-      'Setiap file dan hasilnya kedaluwarsa 30 menit setelah unggahan pertama. Waktu itu tidak bertambah walaupun file dibuka atau diunduh.',
-    retentionLink: 'Baca aturan privasi',
+    deleteTitle: 'Terhapus otomatis',
+    deleteTime: (minutes: number) => `dalam ${minutes} menit`,
+    deleteBody: (minutes: number) =>
+      `File dan hasilnya tidak bisa dibuka lagi ${minutes} menit setelah unggahan pertama, lalu dihapus dari server.`,
+    chibi: 'Maskot kecil memeluk file PDF',
+    features: [
+      { title: 'Cepat', body: 'Langsung diproses di server' },
+      { title: 'Aman dan pribadi', body: 'Setiap file punya kunci acak' },
+      { title: 'Tanpa akun', body: 'Buka, pakai, selesai' },
+      { title: 'Nyaman dipakai', body: 'Di laptop maupun ponsel' },
+    ],
+    faqTitle: 'Yang sering ditanyakan',
+    faq: (minutes: number) => [
+      {
+        question: 'Apakah benar-benar gratis?',
+        answer: 'Ya. Semua tool bisa dipakai tanpa membuat akun dan hasilnya tanpa watermark.',
+      },
+      {
+        question: 'Berapa lama file saya disimpan?',
+        answer: `${minutes} menit sejak file pertama diunggah. Membuka atau mengunduh file tidak menambah waktunya.`,
+      },
+      {
+        question: 'Siapa yang bisa membuka file saya?',
+        answer:
+          'Hanya browser yang mengunggahnya, karena setiap pekerjaan punya kunci acak. Dashboard admin hanya menampilkan data teknis, bukan isi dokumen.',
+      },
+      {
+        question: 'Apakah hasil konversi ke Word akan sama persis?',
+        answer:
+          'Belum tentu. Dokumen sederhana biasanya sangat mirip, sedangkan tata letak yang rumit mungkin perlu dirapikan.',
+      },
+    ],
+  },
+  stats: {
+    title: 'Statistik pemakaian',
+    period: '7 hari terakhir',
+    files: 'File diproses',
+    conversions: 'Konversi',
+    edits: 'Edit',
+    success: 'Berhasil',
+    chart: 'File yang diproses per hari',
+    day: 'Hari',
+    empty: 'Belum ada file yang diproses dalam 7 hari terakhir.',
+    failed: 'Statistik belum bisa dimuat.',
+  },
+  recent: {
+    title: 'Dokumen terakhir',
+    left: (minutes: number) => `${minutes} menit lagi`,
+    working: 'Sedang diproses',
+    resume: (name: string) => `Lanjutkan ${name}`,
+    empty: 'Belum ada dokumen. File yang diunggah di tab ini akan muncul di sini.',
+    note: 'Hanya terlihat di tab browser ini.',
+    failed: 'Dokumen terakhir belum bisa dimuat.',
   },
   notFound: {
     title: 'Halaman tidak ditemukan',
@@ -60,7 +120,8 @@ export const id = {
     back: 'Kembali ke beranda',
   },
   privacy: {
-    intro: 'Semua file dan hasilnya dihapus otomatis setelah 30 menit. Begini cara kerjanya.',
+    intro: (minutes: number) =>
+      `Semua file dan hasilnya dihapus otomatis setelah ${minutes} menit. Begini cara kerjanya.`,
     rules: [
       {
         title: 'Dihitung dari unggahan pertama',
@@ -68,7 +129,7 @@ export const id = {
       },
       {
         title: 'Akses ditutup tepat waktu',
-        body: 'Begitu 30 menit lewat, file tidak bisa dibuka lagi. Proses terpisah lalu menghapusnya dari penyimpanan, biasanya dalam beberapa menit, dan mencoba lagi jika gagal.',
+        body: 'Begitu waktunya habis, file tidak bisa dibuka lagi. Proses terpisah lalu menghapusnya dari penyimpanan, biasanya dalam beberapa menit, dan mencoba lagi jika gagal.',
       },
       {
         title: 'Yang tersisa hanya catatan anonim',
@@ -81,13 +142,15 @@ export const id = {
     ],
   },
   tools: {
-    title: 'Tools',
+    title: 'Semua tool',
     intro: 'Pilih tool, unggah file, lalu unduh hasilnya. Tidak perlu akun.',
     search: 'Cari tool',
     searchHint: 'Cari, misalnya Word',
     loadingList: 'Memuat daftar tool',
     noMatch: (term: string) => `Tidak ada tool yang cocok dengan “${term}”.`,
-    all: 'Semua tools',
+    all: 'Semua tool',
+    filter: 'Saring menurut kategori',
+    everything: 'Semua',
     uploadOnlyTitle: 'Baru tahap unggah.',
     uploadOnlyBody: 'File bisa diunggah dan diunduh kembali, tetapi belum bisa diproses.',
     status: { upload_only: 'Coba unggah, proses segera hadir', coming_soon: 'Segera hadir' },
@@ -476,6 +539,12 @@ export const id = {
       NETWORK_ERROR: () => 'Server tidak dapat dihubungi. Periksa koneksi Anda.',
       UNEXPECTED_RESPONSE: () =>
         'Server memberi jawaban yang tidak dikenali. Coba lagi sebentar lagi.',
+      INVALID_LOGIN: () => 'Nama akun atau password salah.',
+      NOT_SIGNED_IN: () => 'Sesi sudah berakhir. Masuk lagi untuk melanjutkan.',
+      FORBIDDEN: () => 'Akun ini hanya boleh melihat, tidak boleh mengubah.',
+      TOO_MANY_ATTEMPTS: () => 'Terlalu banyak percobaan masuk. Tunggu lima menit lalu coba lagi.',
+      WRONG_PASSWORD: () => 'Password yang sekarang salah.',
+      WEAK_PASSWORD: () => 'Password baru harus 12 sampai 200 karakter.',
       ABORTED: () => 'Unggahan dibatalkan.',
       NOT_FOUND: () => 'Halaman atau data yang diminta tidak ditemukan.',
       METHOD_NOT_ALLOWED: () => 'Permintaan ini tidak didukung.',

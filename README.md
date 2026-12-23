@@ -2,7 +2,7 @@
 
 A self-hosted web app for working with PDF and Office documents. No account is needed, and every file expires 30 minutes after the first upload.
 
-**Status: in development.** Merging, splitting, page organizing, compression, conversion between PDF, Office, and images, a PDF editor, and OCR work. The admin dashboard and production deployment are not available yet. The user interface is available in Indonesian and English.
+**Status: in development.** Merging, splitting, page organizing, compression, conversion between PDF, Office, and images, a PDF editor, OCR, and the admin dashboard work. Production deployment is not available yet. The app can be installed as a PWA. The user interface is available in Indonesian and English.
 
 - Backend: Rust, Axum, SQLx, PostgreSQL
 - Document engines: qpdf, PDFium, LibreOffice, Tesseract, lopdf, PDF.js
@@ -11,6 +11,7 @@ A self-hosted web app for working with PDF and Office documents. No account is n
 ## Documentation
 
 - [Development guide](docs/DEVELOPMENT.md)
+- [Admin dashboard and offline support](docs/ADMIN_AND_PWA.md)
 - [Conversion: how it works, limits, and licenses](docs/CONVERSION.md)
 - [Editor and OCR: how they work, limits, and licenses](docs/EDITOR_AND_OCR.md)
 - [Architecture plan](docs/ARCHITECTURE.md)

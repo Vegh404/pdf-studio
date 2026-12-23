@@ -3,6 +3,8 @@ import { detectLanguage } from '.';
 import { errorMessage } from '../api';
 import { en } from './en';
 import { id } from './id';
+import { adminEn } from './admin/en';
+import { adminId } from './admin/id';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -36,11 +38,16 @@ describe('bahasa', () => {
   it('tidak menyisakan teks Indonesia di kamus Inggris', () => {
     const indonesian =
       /\b(yang|dan|atau|halaman|unggah|unduh|tidak|dari|untuk|dengan|bisa|sudah|gambar)\b/i;
-    const all = texts(en);
-    expect(all.length).toBe(texts(id).length);
-    expect(all.filter(([, text]) => indonesian.test(text) || /undefined|NaN/.test(text))).toEqual(
-      [],
-    );
+    for (const [english, original] of [
+      [en, id],
+      [adminEn, adminId],
+    ]) {
+      const all = texts(english);
+      expect(all.length).toBe(texts(original).length);
+      expect(all.filter(([, text]) => indonesian.test(text) || /undefined|NaN/.test(text))).toEqual(
+        [],
+      );
+    }
   });
 
   it('menyusun pesan error dari kode dan angkanya', () => {

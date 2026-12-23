@@ -41,7 +41,7 @@ pub async fn enqueue(
     .await?;
     sqlx::query(
         "UPDATE processing_jobs
-         SET status = 'queued', outcome = NULL, completed_at = NULL,
+         SET status = 'queued', outcome = NULL, started_at = NULL, completed_at = NULL,
              error_code = NULL, error_message = NULL, error_params = NULL
          WHERE id = $1",
     )

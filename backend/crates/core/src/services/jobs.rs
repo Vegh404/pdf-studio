@@ -20,6 +20,7 @@ use crate::{
         options::ProcessOptions,
     },
     repositories::{jobs as repo, tasks},
+    services::admin::Settings,
     storage::{JobStorage, ReceivedFile, StoredFile},
 };
 
@@ -95,6 +96,7 @@ pub async fn add_file(
     pool: &PgPool,
     storage: &JobStorage,
     config: &Config,
+    settings: Settings,
     job: &Job,
     purpose: Purpose,
     upload: ReceivedFile,
@@ -130,7 +132,7 @@ pub async fn add_file(
     }
 
     let stored = storage.accept_upload(job.id, upload).await?;
-    let updated = repo::mark_uploading(&mut tx, job.id, config.retention).await?;
+    let updated = repo::mark_uploading(&mut tx, job.id, settings.retention).await?;
     let file = repo::insert_input(
         &mut tx,
         job.id,

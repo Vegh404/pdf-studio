@@ -18,44 +18,103 @@ export const en: Dictionary = {
     download: (name) => `Download ${name}`,
     remove: (name) => `Remove ${name}`,
   },
+  crash: {
+    title: 'This page failed to load',
+    body: 'The connection may have dropped, or there is a new version. Your files on the server are not affected.',
+    reload: 'Reload',
+  },
   layout: {
     skip: 'Skip to content',
+    offline: 'You are offline. Connect to the internet to upload, process, or download files.',
     nav: 'Main',
-    tools: 'Tools',
-    privacy: 'Privacy',
+    menu: 'Menu',
+    links: {
+      home: 'Home',
+      convert: 'Converter',
+      edit: 'Editor',
+      merge: 'Merge',
+      split: 'Split',
+      compress: 'Compress',
+      ocr: 'OCR',
+      tools: 'All tools',
+    },
     privacyLong: 'Privacy and file retention',
     useLight: 'Use light theme',
     useDark: 'Use dark theme',
     language: 'Language',
   },
   home: {
-    title: 'Everything PDF, done in one studio.',
-    intro:
-      'Merge, split, convert, and compress documents right in your browser, with no account needed. Add text and signatures, or make scans searchable.',
-    cta: 'Browse the tools',
-    groupsTitle: 'What you can do',
-    groups: {
-      organize: {
-        title: 'Organize pages',
-        body: 'Combine several PDFs, split them by range, or pull out specific pages.',
-      },
-      convert: {
-        title: 'Convert',
-        body: 'Word, Excel, PowerPoint, and images to PDF, and back again.',
-      },
-      optimize: {
-        title: 'Optimize',
-        body: 'Shrink a file and compare the sizes before you download it.',
-      },
-      edit: {
-        title: 'Edit and OCR',
-        body: 'Add text, highlights, and signatures, or turn scans into searchable documents.',
-      },
+    pill: 'Free online PDF tools',
+    tagline: 'All-in-one PDF solution',
+    intro: 'Convert, edit, merge, split, and compress PDFs. All free, no account required!',
+    start: 'Start using now',
+    explore: 'Explore all tools',
+    note: ['Just upload,', 'process, and', 'download!'],
+    mascot: 'The PDF Studio mascot winking and reaching out a hand',
+    popularTitle: 'Popular tools',
+    popularIntro: 'Choose a tool to get started',
+    viewAll: 'View all',
+    popular: {
+      convert: { name: 'PDF converter', body: 'To and from PDF' },
+      edit: { name: 'PDF editor', body: 'Text, images, signatures' },
+      merge: { name: 'Merge PDF', body: 'Combine several files' },
+      split: { name: 'Split PDF', body: 'Pull out the pages you need' },
+      compress: { name: 'Compress PDF', body: 'Reduce the file size' },
+      ocr: { name: 'OCR', body: 'Read text in scans' },
     },
-    retentionTitle: 'Your documents stay for only 30 minutes',
-    retentionBody:
-      'Every file and result expires 30 minutes after the first upload. Opening or downloading a file does not add time.',
-    retentionLink: 'Read the privacy rules',
+    deleteTitle: 'Deleted automatically',
+    deleteTime: (minutes) => `in ${count(minutes, 'minute')}`,
+    deleteBody: (minutes) =>
+      `Files and results can no longer be opened ${count(minutes, 'minute')} after the first upload, and are then deleted from the server.`,
+    chibi: 'A small mascot hugging a PDF file',
+    features: [
+      { title: 'Fast', body: 'Processed right away on the server' },
+      { title: 'Secure and private', body: 'Every file has a random key' },
+      { title: 'No account', body: 'Open it, use it, done' },
+      { title: 'Easy to use', body: 'On a laptop or a phone' },
+    ],
+    faqTitle: 'Common questions',
+    faq: (minutes) => [
+      {
+        question: 'Is it really free?',
+        answer: 'Yes. Every tool works without an account, and results have no watermark.',
+      },
+      {
+        question: 'How long are my files kept?',
+        answer: `${count(minutes, 'minute')} from the moment the first file is uploaded. Opening or downloading a file does not add time.`,
+      },
+      {
+        question: 'Who can open my files?',
+        answer:
+          'Only the browser that uploaded them, because every job has a random key. The admin dashboard shows technical data, not the contents of documents.',
+      },
+      {
+        question: 'Will a PDF converted to Word look exactly the same?',
+        answer:
+          'Not always. Simple documents are usually very close, while complex layouts may need some tidying up.',
+      },
+    ],
+  },
+  stats: {
+    title: 'Usage statistics',
+    period: 'Last 7 days',
+    files: 'Files processed',
+    conversions: 'Conversions',
+    edits: 'Edits',
+    success: 'Successful',
+    chart: 'Files processed per day',
+    day: 'Day',
+    empty: 'No files have been processed in the last 7 days.',
+    failed: 'The statistics could not be loaded.',
+  },
+  recent: {
+    title: 'Recent documents',
+    left: (minutes) => `${minutes} min left`,
+    working: 'Processing',
+    resume: (name) => `Continue with ${name}`,
+    empty: 'No documents yet. Files you upload in this tab will appear here.',
+    note: 'Only visible in this browser tab.',
+    failed: 'Recent documents could not be loaded.',
   },
   notFound: {
     title: 'Page not found',
@@ -63,8 +122,8 @@ export const en: Dictionary = {
     back: 'Back to home',
   },
   privacy: {
-    intro:
-      'All files and results are deleted automatically after 30 minutes. Here is how it works.',
+    intro: (minutes) =>
+      `All files and results are deleted automatically after ${count(minutes, 'minute')}. Here is how it works.`,
     rules: [
       {
         title: 'Counted from the first upload',
@@ -72,7 +131,7 @@ export const en: Dictionary = {
       },
       {
         title: 'Access closes on time',
-        body: 'Once the 30 minutes are up, files can no longer be opened. A separate process then deletes them from storage, usually within a few minutes, and tries again if that fails.',
+        body: 'Once the time is up, files can no longer be opened. A separate process then deletes them from storage, usually within a few minutes, and tries again if that fails.',
       },
       {
         title: 'Only anonymous records remain',
@@ -85,13 +144,15 @@ export const en: Dictionary = {
     ],
   },
   tools: {
-    title: 'Tools',
+    title: 'All tools',
     intro: 'Pick a tool, upload a file, and download the result. No account needed.',
     search: 'Search tools',
     searchHint: 'Search, for example Word',
     loadingList: 'Loading the tool list',
     noMatch: (term) => `No tools match “${term}”.`,
     all: 'All tools',
+    filter: 'Filter by category',
+    everything: 'All',
     uploadOnlyTitle: 'Upload only for now.',
     uploadOnlyBody: 'You can upload files and download them again, but not process them yet.',
     status: { upload_only: 'Try uploading, processing comes soon', coming_soon: 'Coming soon' },
@@ -478,6 +539,12 @@ export const en: Dictionary = {
     codes: {
       NETWORK_ERROR: () => 'The server could not be reached. Check your connection.',
       UNEXPECTED_RESPONSE: () => 'The server sent an unexpected response. Try again in a moment.',
+      INVALID_LOGIN: () => 'Wrong account name or password.',
+      NOT_SIGNED_IN: () => 'Your session has ended. Sign in again to continue.',
+      FORBIDDEN: () => 'This account can view but not make changes.',
+      TOO_MANY_ATTEMPTS: () => 'Too many sign-in attempts. Wait five minutes and try again.',
+      WRONG_PASSWORD: () => 'The current password is wrong.',
+      WEAK_PASSWORD: () => 'The new password must be 12 to 200 characters long.',
       ABORTED: () => 'Upload cancelled.',
       NOT_FOUND: () => 'The page or data you asked for was not found.',
       METHOD_NOT_ALLOWED: () => 'This request is not supported.',

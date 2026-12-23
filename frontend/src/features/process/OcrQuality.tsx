@@ -20,7 +20,7 @@ export function OcrQuality({ report }: { report: OcrReport }) {
       {confidence !== null && (
         <p className="text-base font-bold">
           {ocr.confidence(confidence)}{' '}
-          <span className={confidence < DOUBTFUL ? 'text-organize' : 'text-optimize'}>
+          <span className={confidence < DOUBTFUL ? 'text-danger' : 'text-optimize'}>
             {confidence < DOUBTFUL ? ocr.doubtful : ocr.good}
           </span>
         </p>

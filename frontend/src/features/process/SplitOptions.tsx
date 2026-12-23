@@ -89,7 +89,7 @@ export function SplitOptions({ pdf, limits, disabled, onRun }: OptionsProps) {
 
       <div id="hasil-pisah" className="mt-5">
         {error && (
-          <p className={needsText && text === '' ? 'text-sm text-muted' : 'text-sm text-organize'}>
+          <p className={needsText && text === '' ? 'text-sm text-muted' : 'text-sm text-danger'}>
             {error}
           </p>
         )}

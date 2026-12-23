@@ -148,6 +148,12 @@ pub async fn purge_old_records(pool: &PgPool, keep_days: i32) -> Result<(), AppE
     sqlx::query("DELETE FROM worker_heartbeats WHERE last_seen_at < now() - interval '1 day'")
         .execute(pool)
         .await?;
+    sqlx::query("DELETE FROM admin_sessions WHERE expires_at < now() - interval '1 day'")
+        .execute(pool)
+        .await?;
+    sqlx::query("DELETE FROM admin_activity_logs WHERE created_at < now() - interval '180 days'")
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
