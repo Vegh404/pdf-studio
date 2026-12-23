@@ -1,5 +1,6 @@
 //! Mengambil task dari antrean dan mengolah dokumen lewat proses anak.
 
+pub mod child;
 pub mod engine;
 mod tools;
 

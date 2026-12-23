@@ -16,8 +16,12 @@ futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hex = "0.4"
 http-body-util = "0.1"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 lopdf = { version = "0.48", default-features = false }
+# `thread_safe` wajib: tanpa itu pustaka ini tidak menginisialisasi PDFium dan prosesnya crash.
+pdfium-render = { version = "=0.9.7", default-features = false, features = ["image_latest", "pdfium_latest", "thread_safe"] }
+quick-xml = "=0.42.0"
+rust_xlsxwriter = "=0.105.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -31,7 +35,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 utoipa = { version = "6", features = ["axum_extras", "chrono", "uuid"] }
 uuid = { version = "1", features = ["v4", "serde"] }
-# Tanpa codec: membaca daftar isi OOXML dan menulis ZIP berisi PDF yang sudah terkompresi.
+# Tanpa codec secara default. Worker menyalakan deflate untuk menulis DOCX dan PPTX.
 zip = { version = "=9.9.0", default-features = false }
 pdf-studio-core = { path = "crates/core" }
 

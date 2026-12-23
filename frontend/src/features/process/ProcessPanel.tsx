@@ -5,6 +5,14 @@ import type { PdfDocument, PdfSource } from '../pdf/pdf';
 import { usePdf } from '../pdf/usePdf';
 import type { UploadItem } from '../upload/useUploadJob';
 import { CompressOptions } from './CompressOptions';
+import { ImagesToPdf, PdfToImages } from './ImageOptions';
+import {
+  OFFICE_TO_PDF,
+  OfficeToPdf,
+  PdfToExcel,
+  PdfToPowerPoint,
+  PdfToWord,
+} from './OfficeOptions';
 import { OrganizeOptions } from './OrganizeOptions';
 import { RunButton } from './RunButton';
 import { SplitOptions } from './SplitOptions';
@@ -20,6 +28,10 @@ const FORMS: Record<string, ComponentType<OptionsProps>> = {
   split: SplitOptions,
   organize: OrganizeOptions,
   compress: CompressOptions,
+  'pdf-to-docx': PdfToWord,
+  'pdf-to-xlsx': PdfToExcel,
+  'pdf-to-pptx': PdfToPowerPoint,
+  'pdf-to-image': PdfToImages,
 };
 
 interface Props {
@@ -99,6 +111,10 @@ export function ProcessPanel(props: Props) {
     >
       {toolId === 'merge' ? (
         <MergeAction items={items} disabled={busy} onRun={onRun} />
+      ) : toolId === 'image-to-pdf' ? (
+        <ImagesToPdf items={items} disabled={busy} onRun={onRun} />
+      ) : toolId in OFFICE_TO_PDF ? (
+        <OfficeToPdf toolId={toolId} disabled={busy} onRun={onRun} />
       ) : (
         <SingleFile
           key={first.key}

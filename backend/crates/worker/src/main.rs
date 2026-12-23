@@ -3,10 +3,7 @@
 use std::{error::Error, path::Path, process::ExitCode, time::Duration};
 
 use pdf_studio_core::{config::Config, database, storage::JobStorage, telemetry, workers};
-use pdf_studio_worker::{
-    Processor,
-    engine::{Engine, images},
-};
+use pdf_studio_worker::{Processor, child, engine::Engine};
 use tokio_util::sync::CancellationToken;
 
 /// Kesempatan menuntaskan dokumen yang sedang diproses saat worker diminta berhenti.
@@ -15,11 +12,8 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(20);
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().collect();
     // Proses anak: satu dokumen, tanpa akses konfigurasi maupun database.
-    if args.get(1).is_some_and(|arg| arg == images::COMMAND) {
-        return match images::run_command(&args[2..]) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(_) => ExitCode::FAILURE,
-        };
+    if let Some(code) = args.get(1..).and_then(child::dispatch) {
+        return code;
     }
     let command = args.get(1).and_then(|arg| arg.to_str()).map(str::to_owned);
     let runtime = match tokio::runtime::Runtime::new() {
@@ -63,7 +57,10 @@ async fn run(command: Option<&str>) -> Result<(), Box<dyn Error>> {
     }
 
     telemetry::init(&config)?;
-    let engine = Engine::new(&config.qpdf_path, Path::new(&std::env::current_exe()?));
+    let engine = Engine::new(&config, Path::new(&std::env::current_exe()?));
+    if let Some(setting) = engine.missing() {
+        return Err(format!("engine konversi tidak ditemukan; periksa {setting}").into());
+    }
     let version = engine
         .qpdf_version()
         .await

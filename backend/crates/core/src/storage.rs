@@ -305,7 +305,7 @@ impl Scratch {
         self.dir.join(format!("{}-{name}", self.prefix))
     }
 
-    /// File yang namanya diawali `name`, terurut menurut nama.
+    /// File atau folder yang namanya diawali `name`, terurut menurut nama.
     pub fn list(&self, name: &str) -> io::Result<Vec<PathBuf>> {
         let start = format!("{}-{name}", self.prefix);
         let mut found = Vec::new();
@@ -328,16 +328,33 @@ impl Scratch {
         self.list("")
             .unwrap_or_default()
             .iter()
-            .filter_map(|path| std::fs::metadata(path).ok())
-            .map(|metadata| metadata.len())
+            .map(|path| size_of(path))
             .sum()
+    }
+}
+
+fn size_of(path: &Path) -> u64 {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => std::fs::read_dir(path)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .map(|entry| size_of(&entry.path()))
+            .sum(),
+        Ok(metadata) => metadata.len(),
+        Err(_) => 0,
     }
 }
 
 impl Drop for Scratch {
     fn drop(&mut self) {
         for path in self.list("").unwrap_or_default() {
-            if std::fs::remove_file(path).is_err() {
+            let removed = if path.is_dir() {
+                std::fs::remove_dir_all(path)
+            } else {
+                std::fs::remove_file(path)
+            };
+            if removed.is_err() {
                 tracing::warn!("intermediate file could not be removed; cleanup will retry");
             }
         }

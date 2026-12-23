@@ -91,7 +91,23 @@ async fn tools_and_openapi_are_served(pool: PgPool) {
         .filter(|t| t["status"] == "available")
         .map(|t| t["id"].as_str().unwrap())
         .collect();
-    assert_eq!(available, ["merge", "split", "organize", "compress"]);
+    assert_eq!(
+        available,
+        [
+            "merge",
+            "split",
+            "organize",
+            "compress",
+            "docx-to-pdf",
+            "xlsx-to-pdf",
+            "pptx-to-pdf",
+            "pdf-to-docx",
+            "pdf-to-xlsx",
+            "pdf-to-pptx",
+            "image-to-pdf",
+            "pdf-to-image"
+        ]
+    );
     let doc = get(&app, "/api/openapi.json").await.json();
     assert!(doc["paths"]["/api/jobs/{job_id}/download/{file_id}"].is_object());
 }

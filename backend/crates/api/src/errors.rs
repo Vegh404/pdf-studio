@@ -58,6 +58,9 @@ impl IntoResponse for ApiError {
             | AppError::TooManyOutputs { .. }
             | AppError::OutputTooLarge
             | AppError::NotSmaller
+            | AppError::NeedsOcr
+            | AppError::NoTables
+            | AppError::ImageTooLarge
             | AppError::EmptyFile
             | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::UploadTimeout => StatusCode::REQUEST_TIMEOUT,

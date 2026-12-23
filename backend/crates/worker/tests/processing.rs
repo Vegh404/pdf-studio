@@ -134,11 +134,6 @@ fn labels(bytes: &[u8]) -> Vec<String> {
     read_pages(bytes).into_iter().map(|page| page.0).collect()
 }
 
-fn qpdf() -> PathBuf {
-    let _ = dotenvy::dotenv();
-    std::env::var("QPDF_PATH").map_or_else(|_| "qpdf".into(), PathBuf::from)
-}
-
 struct Lab {
     pool: PgPool,
     storage: JobStorage,
@@ -156,7 +151,9 @@ impl Drop for Lab {
 
 impl Lab {
     async fn new(pool: PgPool, overrides: &[(&str, &str)]) -> Self {
-        let root = std::env::temp_dir().join(format!("pdf-studio worker {}", Uuid::new_v4()));
+        let _ = dotenvy::dotenv();
+        let root =
+            std::env::temp_dir().join(format!("pdf studio {:08x}", Uuid::new_v4().as_fields().0));
         let config = Config::from_lookup(|key| {
             if let Some((_, value)) = overrides.iter().find(|(name, _)| *name == key) {
                 return Some((*value).into());
@@ -164,13 +161,14 @@ impl Lab {
             match key {
                 "DATABASE_URL" => Some("postgres://unused".into()),
                 "STORAGE_ROOT" => Some(root.display().to_string()),
+                "QPDF_PATH" | "SOFFICE_PATH" | "PDFIUM_PATH" => std::env::var(key).ok(),
                 _ => None,
             }
         })
         .unwrap();
         let storage = JobStorage::new(root.clone());
         storage.prepare().await.unwrap();
-        let engine = Engine::new(&qpdf(), Path::new(env!("CARGO_BIN_EXE_pdf-studio-worker")));
+        let engine = Engine::new(&config, Path::new(env!("CARGO_BIN_EXE_pdf-studio-worker")));
         Self {
             processor: Processor::new(pool.clone(), storage.clone(), engine, &config),
             pool,
@@ -194,7 +192,7 @@ impl Lab {
                 &job,
                 received,
                 name,
-                Some("application/pdf".into()),
+                None,
             )
             .await
             .unwrap();
@@ -569,7 +567,7 @@ async fn bad_documents_are_named_and_can_be_replaced(pool: PgPool) {
         let plain = lab.root.join("plain.pdf");
         let locked = lab.root.join("locked.pdf");
         std::fs::write(&plain, &good).unwrap();
-        let status = std::process::Command::new(qpdf())
+        let status = std::process::Command::new(&lab.config.qpdf_path)
             .args(["--encrypt", password, owner, "256", "--"])
             .args([&plain, &locked])
             .status()
@@ -643,4 +641,388 @@ async fn a_dead_worker_is_replaced(pool: PgPool) {
         Some(Outcome::Completed)
     );
     assert_eq!(lab.processor.run_next().await.unwrap(), None);
+}
+
+const DOCX: &[u8] = include_bytes!("fixtures/laporan.docx");
+const XLSX: &[u8] = include_bytes!("fixtures/stok.xlsx");
+const PPTX: &[u8] = include_bytes!("fixtures/paparan.pptx");
+/// Judul, dua paragraf, tabel 3 kolom, dan satu gambar.
+const REPORT: &[u8] = include_bytes!("fixtures/laporan.pdf");
+
+fn unzip(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    (0..archive.len())
+        .map(|index| {
+            let mut entry = archive.by_index(index).unwrap();
+            let mut content = Vec::new();
+            entry.read_to_end(&mut content).unwrap();
+            (entry.name().unwrap().into_owned(), content)
+        })
+        .collect()
+}
+
+fn part(bytes: &[u8], name: &str) -> String {
+    let found = unzip(bytes).into_iter().find(|(entry, _)| entry == name);
+    String::from_utf8(found.unwrap_or_else(|| panic!("{name} tidak ada")).1).unwrap()
+}
+
+/// Isi teks XML tanpa tag, supaya kalimat yang terpecah format tetap bisa dicari.
+fn plain(xml: &str) -> String {
+    let mut text = String::new();
+    let mut inside = false;
+    for c in xml.chars() {
+        match c {
+            '<' => inside = true,
+            '>' => inside = false,
+            c if !inside => text.push(c),
+            _ => {}
+        }
+    }
+    text
+}
+
+/// Menulis ulang paket Office dengan satu bagian diganti.
+fn with_part(bytes: &[u8], name: &str, content: &str) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (entry, old) in unzip(bytes) {
+        writer.start_file(&entry, options).unwrap();
+        let new = if entry == name {
+            content.as_bytes()
+        } else {
+            &old
+        };
+        std::io::Write::write_all(&mut writer, new).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn png(width: u32, height: u32, color: [u8; 4]) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(width, height, image::Rgba(color))
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+fn page_sizes(bytes: &[u8]) -> Vec<(f32, f32)> {
+    let doc = Document::load_mem(bytes).unwrap();
+    doc.page_iter()
+        .map(|id| {
+            let page = doc.get_dictionary(id).unwrap();
+            let bounds = page.get(b"MediaBox").unwrap().as_array().unwrap();
+            (bounds[2].as_float().unwrap(), bounds[3].as_float().unwrap())
+        })
+        .collect()
+}
+
+/// Teks PDF dibaca lewat konversi ke Word, yang memakai PDFium.
+async fn text_of(lab: &Lab, pdf: &[u8]) -> String {
+    let (job, _) = lab.job("pdf-to-docx", &[("a.pdf", pdf)]).await;
+    let results = lab.process(&job, json!({"tool": "pdf-to-docx"})).await;
+    plain(&part(&results[0].1, "word/document.xml"))
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn office_documents_become_pdf(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    for (tool, name, source, pages, words) in [
+        (
+            "docx-to-pdf",
+            "laporan.docx",
+            DOCX,
+            1,
+            ["Rincian Cabang", "Surabaya"],
+        ),
+        // 37 adalah hasil rumus SUM.
+        ("xlsx-to-pdf", "stok.xlsx", XLSX, 1, ["Pensil", "37"]),
+        (
+            "pptx-to-pdf",
+            "paparan.pptx",
+            PPTX,
+            2,
+            ["Rencana Kerja", "Anggaran"],
+        ),
+    ] {
+        let (job, _) = lab.job(tool, &[(name, source)]).await;
+        let results = lab.process(&job, json!({"tool": tool})).await;
+        assert_eq!(results.len(), 1);
+        let (file, bytes) = &results[0];
+        assert_eq!(file.original_name, name.replace(&tool[..4], "pdf"));
+        assert_eq!(file.page_count, Some(pages), "{name}");
+        assert_eq!(expiry(&lab, &job).await.len(), 1);
+        let text = text_of(&lab, bytes).await;
+        for word in words {
+            assert!(text.contains(word), "{name}: {word} tidak ada di {text}");
+        }
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn pdf_becomes_an_editable_word_document(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let (job, _) = lab.job("pdf-to-docx", &[("laporan.pdf", REPORT)]).await;
+    let results = lab.process(&job, json!({"tool": "pdf-to-docx"})).await;
+    let (file, bytes) = &results[0];
+    assert_eq!(file.original_name, "laporan.docx");
+    let document = part(bytes, "word/document.xml");
+    for (tag, count) in [
+        (r#"<w:pStyle w:val="Heading1"/>"#, 1),
+        (r#"<w:pStyle w:val="Heading2"/>"#, 1),
+        ("<w:tbl>", 1),
+        ("<w:tr>", 4),
+        ("<w:tc>", 12),
+        ("<w:drawing>", 1),
+    ] {
+        assert_eq!(document.matches(tag).count(), count, "{tag}");
+    }
+    let text = plain(&document);
+    // Kalimat ini terlipat menjadi beberapa baris di PDF.
+    assert!(text.contains("sesuai rencana kerja yang telah disepakati bersama. Seluruh cabang"));
+    assert!(text.contains("Penutup laporan &amp; catatan."));
+
+    // Dibuka lagi oleh LibreOffice: isinya utuh dan tetap satu halaman.
+    let (job, _) = lab.job("docx-to-pdf", &[("a.docx", bytes)]).await;
+    let results = lab.process(&job, json!({"tool": "docx-to-pdf"})).await;
+    assert_eq!(results[0].0.page_count, Some(1));
+    assert!(text_of(&lab, &results[0].1).await.contains("2.100.000,75"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn pdf_tables_become_spreadsheet_cells(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let (job, _) = lab.job("pdf-to-xlsx", &[("laporan.pdf", REPORT)]).await;
+    let options = json!({"tool": "pdf-to-xlsx", "numbers": "auto"});
+    let results = lab.process(&job, options).await;
+    let (file, bytes) = &results[0];
+    assert_eq!(file.original_name, "laporan.xlsx");
+    let sheet = part(bytes, "xl/worksheets/sheet1.xml");
+    for value in ["<v>1250000.5</v>", "<v>0.125</v>", "<v>-0.032</v>"] {
+        assert!(sheet.contains(value), "{value} tidak ada di {sheet}");
+    }
+    let texts = plain(&part(bytes, "xl/sharedStrings.xml"));
+    assert!(texts.contains("Bandung") && !texts.contains("1.250.000"));
+    assert!(unzip(bytes).iter().all(|(name, _)| !name.contains("media")));
+
+    let (job, _) = lab.job("xlsx-to-pdf", &[("a.xlsx", bytes)]).await;
+    lab.process(&job, json!({"tool": "xlsx-to-pdf"})).await;
+
+    // Teks tanpa tabel tidak dipaksakan menjadi lembar kerja.
+    let (job, _) = lab
+        .job("pdf-to-xlsx", &[("a.pdf", &numbered("A", 2))])
+        .await;
+    let failure = lab.failure(&job, json!({"tool": "pdf-to-xlsx"})).await;
+    assert_eq!(failure.0, "NO_TABLES");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn pdf_becomes_editable_slides(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let (job, _) = lab.job("pdf-to-pptx", &[("laporan.pdf", REPORT)]).await;
+    let results = lab.process(&job, json!({"tool": "pdf-to-pptx"})).await;
+    let bytes = &results[0].1;
+    let slide = part(bytes, "ppt/slides/slide1.xml");
+    assert!(plain(&slide).contains("Laporan Triwulan"));
+    assert_eq!(slide.matches("<a:tbl>").count(), 1);
+    assert_eq!(slide.matches("<p:pic>").count(), 1);
+
+    // Rotasi halaman tidak boleh membuat teksnya hilang atau tertukar arah.
+    let mut turned = Document::load_mem(&pdf(&[("Mendatar", A4), ("Tegak", A4)], None)).unwrap();
+    let first = turned.page_iter().next().unwrap();
+    turned.get_dictionary_mut(first).unwrap().set("Rotate", 90);
+    let mut rotated = Vec::new();
+    turned.save_to(&mut rotated).unwrap();
+    let (job, _) = lab.job("pdf-to-pptx", &[("a.pdf", &rotated)]).await;
+    let results = lab.process(&job, json!({"tool": "pdf-to-pptx"})).await;
+    let bytes = &results[0].1;
+    assert!(plain(&part(bytes, "ppt/slides/slide1.xml")).contains("Mendatar"));
+
+    let (job, _) = lab.job("pptx-to-pdf", &[("a.pptx", bytes)]).await;
+    let results = lab.process(&job, json!({"tool": "pptx-to-pdf"})).await;
+    assert_eq!(results[0].0.page_count, Some(2));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn scans_are_refused_instead_of_faked(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let scan = jpeg_picture(300).content;
+    let (job, ids) = lab.job("image-to-pdf", &[("scan.jpg", &scan)]).await;
+    let options = json!({"tool": "image-to-pdf", "file_ids": ids, "page_size": "a4"});
+    let scanned = lab.process(&job, options).await.remove(0).1;
+    for tool in ["pdf-to-docx", "pdf-to-xlsx", "pdf-to-pptx"] {
+        let (job, _) = lab.job(tool, &[("scan.pdf", &scanned)]).await;
+        let (code, message) = lab.failure(&job, json!({"tool": tool})).await;
+        assert_eq!(code, "NEEDS_OCR", "{tool}");
+        assert!(message.contains("OCR"));
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn images_become_pages_in_the_requested_order(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let photo = jpeg_picture(200).content;
+    let (wide, clear) = (
+        png(400, 100, [255, 0, 0, 255]),
+        png(50, 80, [0, 0, 255, 90]),
+    );
+    let files: [(&str, &[u8]); 3] = [("a.jpg", &photo), ("b.png", &wide), ("c.png", &clear)];
+    let (job, ids) = lab.job("image-to-pdf", &files).await;
+    let options = |size| json!({"tool": "image-to-pdf", "file_ids": [ids[1], ids[2], ids[0]], "page_size": size});
+    let results = lab.process(&job, options("fit")).await;
+    assert_eq!(results[0].0.original_name, "gambar.pdf");
+    assert_eq!(
+        page_sizes(&results[0].1),
+        [(300.0, 75.0), (37.5, 60.0), (150.0, 150.0)]
+    );
+    // JPEG disisipkan apa adanya, dan transparansi PNG dipertahankan.
+    let doc = Document::load_mem(&results[0].1).unwrap();
+    let streams: Vec<_> = doc
+        .objects
+        .values()
+        .filter_map(|o| o.as_stream().ok())
+        .collect();
+    assert!(streams.iter().any(|stream| stream.content == photo));
+    assert_eq!(streams.iter().filter(|s| s.dict.has(b"SMask")).count(), 1);
+
+    let results = lab.process(&job, options("a4")).await;
+    assert_eq!(
+        page_sizes(&results[0].1),
+        [(842.0, 595.0), (595.0, 842.0), (595.0, 842.0)]
+    );
+
+    let broken: &[u8] = &wide[..wide.len() / 2];
+    let (job, ids) = lab
+        .job("image-to-pdf", &[("a.jpg", &photo), ("b.png", broken)])
+        .await;
+    let options = json!({"tool": "image-to-pdf", "file_ids": ids, "page_size": "fit"});
+    let (code, message) = lab.failure(&job, options).await;
+    assert_eq!(code, "CORRUPT_FILE");
+    assert!(message.starts_with("File ke-2:"), "{message}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn pages_become_images(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let (job, _) = lab
+        .job("pdf-to-image", &[("buku.pdf", &numbered("H", 4))])
+        .await;
+    let options = json!({
+        "tool": "pdf-to-image", "format": "jpeg", "dpi": 144,
+        "ranges": [{"from": 3, "to": 4}, {"from": 1, "to": 1}, {"from": 3, "to": 3}],
+    });
+    let results = lab.process(&job, options).await;
+    let names: Vec<_> = results
+        .iter()
+        .map(|(file, _)| file.original_name.as_str())
+        .collect();
+    assert_eq!(names.len(), 4);
+    for page in [1, 3, 4] {
+        assert!(names.contains(&format!("buku-halaman-{page}.jpg").as_str()));
+    }
+    assert_eq!(names[3], "buku-gambar.zip");
+    assert_eq!(unzip(&results[3].1).len(), 3);
+    let picture = image::load_from_memory(&results[0].1).unwrap().to_luma8();
+    assert_eq!(picture.dimensions(), (1190, 1684));
+    // Labelnya benar-benar tergambar, bukan halaman kosong.
+    assert!(picture.pixels().any(|pixel| pixel.0[0] < 60));
+
+    let options = json!({"tool": "pdf-to-image", "format": "png", "dpi": 72, "ranges": [{"from": 2, "to": 2}]});
+    let results = lab.process(&job, options).await;
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].0.mime_type, "image/png");
+
+    let options = json!({"tool": "pdf-to-image", "format": "png", "dpi": 72, "ranges": [{"from": 5, "to": 5}]});
+    assert_eq!(lab.failure(&job, options).await.0, "PAGE_OUT_OF_RANGE");
+    let (job, _) = lab
+        .job(
+            "pdf-to-image",
+            &[("poster.pdf", &pdf(&[("P", (4000, 4000))], None))],
+        )
+        .await;
+    let options = json!({"tool": "pdf-to-image", "format": "png", "dpi": 300});
+    assert_eq!(lab.failure(&job, options).await.0, "IMAGE_TOO_LARGE");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn broken_office_documents_fail_clearly(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let broken = with_part(DOCX, "word/document.xml", "<w:document><rusak");
+    let (job, _) = lab.job("docx-to-pdf", &[("rusak.docx", &broken)]).await;
+    let (code, _) = lab.failure(&job, json!({"tool": "docx-to-pdf"})).await;
+    assert_eq!(code, "CORRUPT_FILE");
+}
+
+/// Fixture laporan dengan gambarnya diganti tautan ke alamat lain.
+fn linked_report(target: &str) -> Vec<u8> {
+    const RELATIONS: &str = "word/_rels/document.xml.rels";
+    let relations = part(DOCX, RELATIONS);
+    let start = relations.find("media/").expect("fixture punya gambar");
+    let end = start + relations[start..].find('"').unwrap();
+    let linked = format!(
+        "{}{target}\" TargetMode=\"External{}",
+        &relations[..start],
+        &relations[end..]
+    );
+    let document = part(DOCX, "word/document.xml").replace("r:embed=", "r:link=");
+    let source = with_part(DOCX, RELATIONS, &linked);
+    with_part(&source, "word/document.xml", &document)
+}
+
+/// Dokumen tidak boleh membuat server menghubungi alamat lain atau membuka file miliknya.
+#[sqlx::test(migrations = "../../migrations")]
+async fn office_documents_cannot_reach_outside(pool: PgPool) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let web = format!("http://{}/bocor.png", listener.local_addr().unwrap());
+    let lab = Lab::new(pool, &[]).await;
+    let secret = lab.root.join("rahasia.png");
+    std::fs::write(&secret, png(80, 80, [0, 255, 0, 255])).unwrap();
+    let path = secret
+        .to_str()
+        .unwrap()
+        .replace('\\', "/")
+        .replace(' ', "%20");
+    let local = format!("file:///{}", path.trim_start_matches('/'));
+
+    for target in [web, local] {
+        let source = linked_report(&target);
+        let (job, _) = lab.job("docx-to-pdf", &[("tautan.docx", &source)]).await;
+        let pdf = lab
+            .process(&job, json!({"tool": "docx-to-pdf"}))
+            .await
+            .remove(0)
+            .1;
+        let (job, _) = lab.job("pdf-to-image", &[("a.pdf", &pdf)]).await;
+        let options = json!({"tool": "pdf-to-image", "format": "png", "dpi": 72});
+        let picture = lab.process(&job, options).await.remove(0).1;
+        let picture = image::load_from_memory(&picture).unwrap().to_rgb8();
+        let is_secret = |pixel: &image::Rgb<u8>| pixel.0[1] > 200 && pixel.0[0] < 90;
+        assert!(!picture.pixels().any(is_secret), "isi file server bocor");
+    }
+    assert!(
+        listener.accept().is_err(),
+        "LibreOffice menghubungi server luar"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn cancelling_stops_libreoffice(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    let (job, _) = lab.job("docx-to-pdf", &[("a.docx", DOCX)]).await;
+    lab.start(&job, json!({"tool": "docx-to-pdf"}))
+        .await
+        .unwrap();
+    let cancel = async {
+        let work = lab.root.join(job.id.to_string()).join("work");
+        while std::fs::read_dir(&work).unwrap().count() == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        jobs::cancel(&lab.pool, job.id).await.unwrap();
+    };
+    let (outcome, ()) = tokio::join!(lab.processor.run_next(), cancel);
+    assert_eq!(outcome.unwrap(), Some(Outcome::Stopped));
+    // Profilnya hanya bisa terhapus jika prosesnya benar-benar sudah mati.
+    lab.assert_no_leftovers(&job);
 }

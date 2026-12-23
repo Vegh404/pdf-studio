@@ -148,6 +148,13 @@ impl Run<'_> {
         Self::check_run(&self.qpdf(list).await?, "normalize")
     }
 
+    /// Memindahkan rotasi halaman ke dalam isinya.
+    pub async fn flatten_rotation(&self, input: &Path, output: &Path) -> Result<(), AppError> {
+        let mut list = args(&["--no-warn", "--flatten-rotation"]);
+        list.extend([input.into(), output.into()]);
+        Self::check_run(&self.qpdf(list).await?, "flatten rotation")
+    }
+
     /// Mengemas struktur sekecil mungkin tanpa menyentuh gambar JPEG.
     pub async fn pack(&self, input: &Path, output: &Path) -> Result<(), AppError> {
         let mut list = args(&[

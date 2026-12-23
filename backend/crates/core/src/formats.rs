@@ -101,10 +101,38 @@ fn detect(path: &Path) -> Result<Option<FileFormat>, AppError> {
     if head.starts_with(b"PK\x03\x04") {
         return detect_ooxml(file);
     }
+    if head.starts_with(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") {
+        return if is_encrypted_office(file).map_err(failed)? {
+            Err(AppError::PasswordProtected)
+        } else {
+            // DOC, XLS, PPT lama, atau file biner lain dengan wadah yang sama.
+            Ok(None)
+        };
+    }
     if head.windows(5).any(|window| window == b"%PDF-") {
         return Ok(Some(FileFormat::Pdf));
     }
     Ok(None)
+}
+
+/// Dokumen Office berpassword dibungkus wadah OLE dengan stream bernama `EncryptedPackage`.
+fn is_encrypted_office(mut file: File) -> io::Result<bool> {
+    const NAME: &str = "EncryptedPackage";
+    let name: Vec<u8> = NAME.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    file.seek(SeekFrom::Start(0))?;
+    let mut reader = io::BufReader::with_capacity(256 * 1024, file);
+    let mut window: Vec<u8> = Vec::new();
+    loop {
+        let read = (&mut reader).take(256 * 1024).read_to_end(&mut window)?;
+        if window.windows(name.len()).any(|part| part == name) {
+            return Ok(true);
+        }
+        if read == 0 {
+            return Ok(false);
+        }
+        // Sisakan ujungnya, karena nama bisa terpotong di batas pembacaan.
+        window.drain(..window.len().saturating_sub(name.len()));
+    }
 }
 
 /// Hanya membaca daftar isi ZIP; tidak ada bagian yang diekstrak di sini.
@@ -224,6 +252,17 @@ mod tests {
         assert!(matches!(
             identify_bytes(b"\xff\xd8\xff\xe0", "a.jpg", None),
             Err(AppError::UnsupportedFile)
+        ));
+        let mut locked = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1".to_vec();
+        locked.resize(3000, 0);
+        assert!(matches!(
+            identify_bytes(&locked, "a.docx", None),
+            Err(AppError::UnsupportedFile)
+        ));
+        locked.extend("EncryptedPackage".encode_utf16().flat_map(u16::to_le_bytes));
+        assert!(matches!(
+            identify_bytes(&locked, "a.docx", None),
+            Err(AppError::PasswordProtected)
         ));
         assert!(matches!(
             identify_bytes(b"PK\x03\x04rusak", "a.docx", None),

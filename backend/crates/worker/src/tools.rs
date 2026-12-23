@@ -10,7 +10,11 @@ use std::{
 use futures_util::{StreamExt, TryStreamExt, stream};
 use pdf_studio_core::{
     errors::AppError,
-    processing::options::{CompressPreset, PagePick, PageRange, ProcessOptions, SplitBy},
+    formats::FileFormat,
+    processing::options::{
+        CompressPreset, ImageFormat, MAX_OUTPUT_FILES, PagePick, PageRange, PageSize,
+        ProcessOptions, SplitBy,
+    },
     repositories::{jobs, tasks::TaskRow},
     storage::JobStorage,
     workers::tasks::Output,
@@ -18,7 +22,7 @@ use pdf_studio_core::{
 use sqlx::PgPool;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use crate::engine::Run;
+use crate::engine::{OfficeKind, Run};
 
 const PDF: &str = "application/pdf";
 const PARALLEL_CHECKS: usize = 4;
@@ -50,6 +54,15 @@ impl Work<'_> {
     pub async fn process(self, task: &TaskRow) -> Result<Vec<Output>, AppError> {
         let options: ProcessOptions = serde_json::from_value(task.options.clone())
             .map_err(|_| AppError::Internal("stored options are invalid".into()))?;
+        match options {
+            ProcessOptions::ImageToPdf { page_size, .. } => {
+                return self.images_to_pdf(task, page_size).await;
+            }
+            ProcessOptions::DocxToPdf {} => return self.office_to_pdf(task, "docx").await,
+            ProcessOptions::XlsxToPdf {} => return self.office_to_pdf(task, "xlsx").await,
+            ProcessOptions::PptxToPdf {} => return self.office_to_pdf(task, "pptx").await,
+            _ => {}
+        }
         let inputs = self.inspect_inputs(task).await?;
         if let ProcessOptions::Merge { .. } = options {
             return self.merge(&inputs).await;
@@ -58,11 +71,173 @@ impl Work<'_> {
             return Err(AppError::Internal("tool expects exactly one input".into()));
         };
         match options {
-            ProcessOptions::Merge { .. } => unreachable!("ditangani di atas"),
+            ProcessOptions::PdfToDocx {} => self.pdf_to_office(input, OfficeKind::Docx).await,
+            ProcessOptions::PdfToXlsx { numbers } => {
+                self.pdf_to_office(input, OfficeKind::Xlsx(numbers)).await
+            }
+            ProcessOptions::PdfToPptx {} => self.pdf_to_office(input, OfficeKind::Pptx).await,
+            ProcessOptions::PdfToImage {
+                format,
+                dpi,
+                ranges,
+            } => self.pdf_to_images(input, format, dpi, &ranges).await,
+            ProcessOptions::Merge { .. }
+            | ProcessOptions::ImageToPdf { .. }
+            | ProcessOptions::DocxToPdf {}
+            | ProcessOptions::XlsxToPdf {}
+            | ProcessOptions::PptxToPdf {} => unreachable!("ditangani di atas"),
             ProcessOptions::Split { by } => self.split(input, &by).await,
             ProcessOptions::Organize { pages } => self.organize(input, &pages).await,
             ProcessOptions::Compress { preset } => self.compress(input, preset).await,
         }
+    }
+
+    /// Lokasi dan nama setiap file input, tanpa membuka isinya.
+    async fn input_files(&self, task: &TaskRow) -> Result<Vec<(PathBuf, String)>, AppError> {
+        let files = {
+            let mut connection = self.pool.acquire().await?;
+            jobs::inputs(&mut connection, task.job_id).await?
+        };
+        let mut found = Vec::with_capacity(files.len());
+        for file in files {
+            let path = self
+                .storage
+                .locate(task.job_id, &file.relative_path)
+                .await?;
+            found.push((path, stem(&file.original_name)));
+        }
+        Ok(found)
+    }
+
+    async fn office_to_pdf(
+        &self,
+        task: &TaskRow,
+        extension: &str,
+    ) -> Result<Vec<Output>, AppError> {
+        let files = self.input_files(task).await?;
+        let [(input, stem)] = &files[..] else {
+            return Err(AppError::Internal("tool expects exactly one input".into()));
+        };
+        let converted = self.run.office_to_pdf(input, extension).await?;
+        // Hasil LibreOffice dibaca seperti PDF asing: jumlah halaman dan strukturnya diperiksa.
+        let pages = self
+            .run
+            .inspect(&converted)
+            .await
+            .map_err(|_| AppError::ProcessingFailed("office produced an invalid PDF".into()))?;
+        if pages > self.max_pages {
+            return Err(AppError::TooManyPages {
+                max: self.max_pages,
+            });
+        }
+        // Hasil harus berada langsung di folder kerja untuk bisa didaftarkan.
+        let path = self.run.scratch.path("dokumen");
+        tokio::fs::rename(&converted, &path)
+            .await
+            .map_err(|error| AppError::Internal(format!("move result: {:?}", error.kind())))?;
+        self.verified(vec![Part {
+            path,
+            name: format!("{stem}.pdf"),
+            pages,
+        }])
+        .await
+    }
+
+    async fn images_to_pdf(&self, task: &TaskRow, size: PageSize) -> Result<Vec<Output>, AppError> {
+        let files = self.input_files(task).await?;
+        let paths: Vec<_> = files.iter().map(|(path, _)| path.clone()).collect();
+        let path = self.run.scratch.path("dokumen");
+        self.run.images_to_pdf(&paths, size, &path).await?;
+        let name = match &files[..] {
+            [(_, stem)] => format!("{stem}.pdf"),
+            _ => "gambar.pdf".into(),
+        };
+        self.verified(vec![Part {
+            path,
+            name,
+            pages: files.len() as u32,
+        }])
+        .await
+    }
+
+    /// Proses anak membuka ulang file yang ditulisnya sebelum melapor berhasil.
+    async fn pdf_to_office(
+        &self,
+        input: &Input,
+        kind: OfficeKind,
+    ) -> Result<Vec<Output>, AppError> {
+        let format = match kind {
+            OfficeKind::Docx => FileFormat::Docx,
+            OfficeKind::Xlsx(_) => FileFormat::Xlsx,
+            OfficeKind::Pptx => FileFormat::Pptx,
+        };
+        let path = self.run.scratch.path("office");
+        self.run.pdf_to_office(&input.path, kind, &path).await?;
+        let extension = match kind {
+            OfficeKind::Docx => "docx",
+            OfficeKind::Xlsx(_) => "xlsx",
+            OfficeKind::Pptx => "pptx",
+        };
+        Ok(vec![Output {
+            path,
+            display_name: format!("{}.{extension}", input.stem),
+            mime_type: format.mime(),
+            page_count: None,
+            is_archive: false,
+        }])
+    }
+
+    async fn pdf_to_images(
+        &self,
+        input: &Input,
+        format: ImageFormat,
+        dpi: u16,
+        ranges: &[PageRange],
+    ) -> Result<Vec<Output>, AppError> {
+        if ranges.iter().any(|range| range.to > input.pages) {
+            return Err(AppError::PageOutOfRange { pages: input.pages });
+        }
+        // Halaman yang disebut dua kali cukup diekspor sekali.
+        let mut seen = HashSet::new();
+        let pages: Vec<u32> = if ranges.is_empty() {
+            (1..=input.pages).collect()
+        } else {
+            ranges
+                .iter()
+                .flat_map(|range| range.from..=range.to)
+                .filter(|page| seen.insert(*page))
+                .collect()
+        };
+        if pages.len() > MAX_OUTPUT_FILES as usize {
+            return Err(AppError::TooManyOutputs {
+                max: MAX_OUTPUT_FILES,
+            });
+        }
+        let (extension, mime_type) = match format {
+            ImageFormat::Jpeg => ("jpg", FileFormat::Jpeg.mime()),
+            ImageFormat::Png => ("png", FileFormat::Png.mime()),
+        };
+        let files = self
+            .run
+            .render_pages(&input.path, format, dpi, &pages)
+            .await?;
+        let mut outputs: Vec<_> = files
+            .into_iter()
+            .zip(&pages)
+            .map(|(path, page)| Output {
+                path,
+                display_name: format!("{}-halaman-{page}.{extension}", input.stem),
+                mime_type,
+                page_count: None,
+                is_archive: false,
+            })
+            .collect();
+        if outputs.len() > 1 {
+            let name = format!("{}-gambar.zip", input.stem);
+            let archive = self.archive(&outputs, name).await?;
+            outputs.push(archive);
+        }
+        Ok(outputs)
     }
 
     /// Memeriksa setiap file satu per satu, sehingga pengguna tahu file mana yang bermasalah.
@@ -154,7 +329,9 @@ impl Work<'_> {
         };
         let mut outputs = self.verified(parts).await?;
         if outputs.len() > 1 {
-            let archive = self.archive(&outputs, &input.stem).await?;
+            let archive = self
+                .archive(&outputs, format!("{}-terpisah.zip", input.stem))
+                .await?;
             outputs.push(archive);
         }
         Ok(outputs)
@@ -277,7 +454,7 @@ impl Work<'_> {
             .await
     }
 
-    async fn archive(&self, outputs: &[Output], stem: &str) -> Result<Output, AppError> {
+    async fn archive(&self, outputs: &[Output], name: String) -> Result<Output, AppError> {
         // ZIP tanpa kompresi kira-kira sebesar total isinya.
         if self.run.scratch.size() * 2 > self.run.max_bytes {
             return Err(AppError::OutputTooLarge);
@@ -306,7 +483,7 @@ impl Work<'_> {
         .map_err(|error| AppError::ProcessingFailed(format!("archive: {:?}", error.kind())))?;
         Ok(Output {
             path,
-            display_name: format!("{stem}-terpisah.zip"),
+            display_name: name,
             mime_type: "application/zip",
             page_count: None,
             is_archive: true,

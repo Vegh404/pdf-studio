@@ -1,7 +1,11 @@
 //! Menjalankan engine sebagai proses anak yang dibatasi waktu, ruang disk, dan bisa dihentikan.
 
+mod convert;
 pub mod images;
+mod office;
 pub mod qpdf;
+
+pub use convert::OfficeKind;
 
 use std::{
     ffi::OsStr,
@@ -10,26 +14,34 @@ use std::{
     time::Duration,
 };
 
-use pdf_studio_core::{errors::AppError, storage::Scratch};
-use tokio::{io::AsyncReadExt, process::Command, time::Instant};
+use pdf_studio_core::{config::Config, errors::AppError, storage::Scratch};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt},
+    process::Command,
+    time::Instant,
+};
 use tokio_util::sync::CancellationToken;
 
 use crate::Limits;
 
 const DISK_CHECK_EVERY: Duration = Duration::from_millis(250);
-const MAX_STDOUT_BYTES: u64 = 64 * 1024;
+const MAX_OUTPUT_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct Engine {
     qpdf: PathBuf,
+    soffice: PathBuf,
+    pdfium: PathBuf,
     /// Program ini sendiri, untuk pekerjaan Rust yang harus terisolasi.
     own_exe: PathBuf,
 }
 
 impl Engine {
-    pub fn new(qpdf: &Path, own_exe: &Path) -> Self {
+    pub fn new(config: &Config, own_exe: &Path) -> Self {
         Self {
-            qpdf: qpdf.to_owned(),
+            qpdf: config.qpdf_path.clone(),
+            soffice: config.soffice_path.clone(),
+            pdfium: config.pdfium_path.clone(),
             own_exe: own_exe.to_owned(),
         }
     }
@@ -43,6 +55,16 @@ impl Engine {
             .await?;
         let text = String::from_utf8_lossy(&output.stdout);
         Ok(text.lines().next().unwrap_or_default().to_owned())
+    }
+
+    /// Pengaturan yang menunjuk ke file yang tidak ada, supaya ketahuan saat startup.
+    pub fn missing(&self) -> Option<&'static str> {
+        [
+            (&self.soffice, "SOFFICE_PATH"),
+            (&self.pdfium, "PDFIUM_PATH"),
+        ]
+        .into_iter()
+        .find_map(|(path, name)| (!path.is_file()).then_some(name))
     }
 
     pub fn start<'a>(
@@ -73,15 +95,49 @@ pub struct Run<'a> {
 struct Finished {
     status: ExitStatus,
     stdout: String,
+    /// Hanya untuk dicocokkan. Tidak boleh masuk log karena bisa memuat isi dokumen atau path.
+    stderr: String,
+}
+
+/// Bagian awal dari keluaran proses anak; sisanya dibuang supaya prosesnya tidak tertahan.
+async fn read_text(pipe: Option<impl AsyncRead + Unpin>) -> std::io::Result<String> {
+    let mut text = Vec::new();
+    if let Some(mut pipe) = pipe {
+        (&mut pipe)
+            .take(MAX_OUTPUT_BYTES)
+            .read_to_end(&mut text)
+            .await?;
+        tokio::io::copy(&mut pipe, &mut tokio::io::sink()).await?;
+    }
+    Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
 impl Run<'_> {
-    /// Argumen selalu berupa array, tanpa shell. Pesan error engine dibuang karena bisa memuat
-    /// isi dokumen atau path.
+    /// Argumen selalu berupa array, tanpa shell.
     async fn exec<S: AsRef<OsStr>>(
         &self,
         program: &Path,
         args: impl IntoIterator<Item = S>,
+    ) -> Result<Finished, AppError> {
+        self.spawn(program, args, None).await
+    }
+
+    /// Seperti `exec`, dengan folder sementara sendiri yang juga menjadi folder kerjanya.
+    async fn exec_in<S: AsRef<OsStr>>(
+        &self,
+        temp: &Path,
+        program: &Path,
+        args: impl IntoIterator<Item = S>,
+    ) -> Result<Finished, AppError> {
+        self.spawn(program, args, Some(temp)).await
+    }
+
+    /// Lingkungan proses anak kosong, jadi tidak ada konfigurasi server yang ikut terbawa.
+    async fn spawn<S: AsRef<OsStr>>(
+        &self,
+        program: &Path,
+        args: impl IntoIterator<Item = S>,
+        temp: Option<&Path>,
     ) -> Result<Finished, AppError> {
         let failed = |error: std::io::Error| {
             AppError::ProcessingFailed(format!("spawn: {:?}", error.kind()))
@@ -90,31 +146,29 @@ impl Run<'_> {
         command
             .args(args)
             .env_clear()
-            .current_dir(self.scratch.dir())
+            .current_dir(temp.unwrap_or(self.scratch.dir()))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .kill_on_drop(true);
+        if let Some(temp) = temp {
+            for name in ["TEMP", "TMP", "TMPDIR", "HOME"] {
+                command.env(name, temp);
+            }
+        }
         #[cfg(windows)]
         if let Some(root) = std::env::var_os("SystemRoot") {
             command.env("SystemRoot", root);
         }
         let mut child = command.spawn().map_err(failed)?;
-        let stdout = child.stdout.take();
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         let result = {
             let finished = async {
-                let mut text = Vec::new();
-                if let Some(stdout) = stdout {
-                    stdout
-                        .take(MAX_STDOUT_BYTES)
-                        .read_to_end(&mut text)
-                        .await
-                        .map_err(failed)?;
-                }
-                let status = child.wait().await.map_err(failed)?;
+                let (stdout, stderr) = tokio::join!(read_text(stdout), read_text(stderr));
                 Ok(Finished {
-                    status,
-                    stdout: String::from_utf8_lossy(&text).into_owned(),
+                    status: child.wait().await.map_err(failed)?,
+                    stdout: stdout.map_err(failed)?,
+                    stderr: stderr.map_err(failed)?,
                 })
             };
             tokio::select! {

@@ -198,7 +198,7 @@ pub async fn start(
     if inputs.is_empty() {
         return Err(AppError::NotEnoughFiles { min: 1 });
     }
-    if let ProcessOptions::Merge { file_ids } = options {
+    if let Some(file_ids) = options.file_order() {
         // Tanpa ID ganda (sudah divalidasi), panjang yang sama berarti daftarnya persis sama.
         if file_ids.len() != inputs.len() || !inputs.iter().all(|file| file_ids.contains(&file.id))
         {

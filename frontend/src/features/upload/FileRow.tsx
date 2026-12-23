@@ -1,11 +1,12 @@
 import { Download, Eye, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { downloadUrl } from '../../lib/api';
+import { ImageViewer } from '../pdf/ImageViewer';
 import { PageCanvas } from '../pdf/PageCanvas';
 import type { PdfSource } from '../pdf/pdf';
 import { PdfViewer } from '../pdf/PdfViewer';
 import { usePdf } from '../pdf/usePdf';
-import { formatSize } from './files';
+import { formatSize, isImage } from './files';
 import type { UploadItem } from './useUploadJob';
 
 interface Props {
@@ -34,9 +35,30 @@ function statusText({ state, progress, error }: UploadItem): string {
 const ICON_BUTTON =
   'grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-40';
 
+/** Alamat gambar untuk pratinjau: dari file di perangkat, atau dari server setelah dimuat ulang. */
+function usePicture(item: UploadItem, jobId: string | null): string | null {
+  const { file, fileId, name, state } = item;
+  const shown = state === 'done' && isImage(name);
+  const [local, setLocal] = useState<string | null>(null);
+  useEffect(() => {
+    if (!shown || !file) return;
+    const url = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- alamatnya harus dicabut lagi
+    setLocal(url);
+    return () => {
+      URL.revokeObjectURL(url);
+      setLocal(null);
+    };
+  }, [shown, file]);
+  if (!shown) return null;
+  if (file) return local;
+  return jobId && fileId ? downloadUrl(jobId, fileId) : null;
+}
+
 export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Props) {
   const [opened, setOpened] = useState(false);
   const { document: pdf, error: unreadable } = usePdf(source);
+  const picture = usePicture(item, jobId);
   const failed = item.state === 'failed' || unreadable !== null;
   const details = [
     formatSize(item.size),
@@ -47,9 +69,10 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
     <div className="px-3 py-3 sm:px-5">
       <div className="flex items-center gap-1">
         {handle}
-        {source && (
+        {(source || picture) && (
           <span className="mr-2 grid h-14 w-11 shrink-0 place-items-center overflow-hidden rounded bg-line/50">
             {pdf && <PageCanvas document={pdf} page={1} width={44} height={56} label="" />}
+            {picture && <img src={picture} alt="" className="size-full object-cover" />}
           </span>
         )}
         <div className="mr-auto min-w-0">
@@ -60,7 +83,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
             {details.filter(Boolean).join(' · ')}
           </p>
         </div>
-        {source && pdf && (
+        {((source && pdf) || picture) && (
           <button
             type="button"
             onClick={() => setOpened(true)}
@@ -104,6 +127,14 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
             style={{ transform: `scaleX(${item.progress})` }}
           />
         </div>
+      )}
+      {opened && picture && (
+        <ImageViewer
+          name={item.name}
+          size={item.size}
+          source={picture}
+          onClose={() => setOpened(false)}
+        />
       )}
       {opened && source && (
         <PdfViewer

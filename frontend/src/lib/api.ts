@@ -55,11 +55,19 @@ export type SplitBy =
 
 export type CompressPreset = 'light' | 'balanced' | 'high';
 
+export type NumberFormat = 'auto' | 'indonesian' | 'english';
+export type PageSize = 'fit' | 'a4';
+export type ImageFormat = 'jpeg' | 'png';
+
 export type ProcessOptions =
   | { tool: 'merge'; file_ids: string[] }
   | { tool: 'split'; by: SplitBy }
   | { tool: 'organize'; pages: { page: number; rotate: number }[] }
-  | { tool: 'compress'; preset: CompressPreset };
+  | { tool: 'compress'; preset: CompressPreset }
+  | { tool: 'docx-to-pdf' | 'xlsx-to-pdf' | 'pptx-to-pdf' | 'pdf-to-docx' | 'pdf-to-pptx' }
+  | { tool: 'pdf-to-xlsx'; numbers: NumberFormat }
+  | { tool: 'image-to-pdf'; file_ids: string[]; page_size: PageSize }
+  | { tool: 'pdf-to-image'; format: ImageFormat; dpi: number; ranges: PageRange[] };
 
 export class ApiError extends Error {
   readonly code: string;

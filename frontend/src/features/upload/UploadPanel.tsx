@@ -24,7 +24,8 @@ export function UploadPanel({ tool, limits }: { tool: Tool; limits: Limits }) {
     if (item.file) return item.file;
     return job.jobId && item.fileId ? downloadUrl(job.jobId, item.fileId) : null;
   };
-  const sortable = tool.id === 'merge' && job.items.length > 1 && !process.busy;
+  const sortable =
+    tool.status === 'available' && tool.multiple && job.items.length > 1 && !process.busy;
 
   return (
     <div>

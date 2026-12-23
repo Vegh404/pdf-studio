@@ -10,6 +10,8 @@ use crate::errors::AppError;
 
 /// Batas jumlah file hasil dari satu proses.
 pub const MAX_OUTPUT_FILES: u32 = 500;
+const MIN_DPI: u16 = 72;
+const MAX_DPI: u16 = 300;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
@@ -28,6 +30,65 @@ pub enum ProcessOptions {
     Compress {
         preset: CompressPreset,
     },
+    #[serde(rename = "docx-to-pdf")]
+    DocxToPdf {},
+    #[serde(rename = "xlsx-to-pdf")]
+    XlsxToPdf {},
+    #[serde(rename = "pptx-to-pdf")]
+    PptxToPdf {},
+    #[serde(rename = "pdf-to-docx")]
+    PdfToDocx {},
+    #[serde(rename = "pdf-to-xlsx")]
+    PdfToXlsx {
+        #[serde(default)]
+        numbers: NumberFormat,
+    },
+    #[serde(rename = "pdf-to-pptx")]
+    PdfToPptx {},
+    #[serde(rename = "image-to-pdf")]
+    ImageToPdf {
+        /// Semua gambar, dalam urutan halaman yang diinginkan.
+        file_ids: Vec<Uuid>,
+        page_size: PageSize,
+    },
+    #[serde(rename = "pdf-to-image")]
+    PdfToImage {
+        format: ImageFormat,
+        /// Resolusi, 72 sampai 300.
+        dpi: u16,
+        /// Kosong berarti semua halaman.
+        #[serde(default)]
+        ranges: Vec<PageRange>,
+    },
+}
+
+/// Gaya penulisan angka di dokumen asal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberFormat {
+    /// Ditebak dari isi tabel; angka yang bermakna ganda dibiarkan sebagai teks.
+    #[default]
+    Auto,
+    /// 1.234,56
+    Indonesian,
+    /// 1,234.56
+    English,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PageSize {
+    /// Halaman mengikuti bentuk gambar.
+    Fit,
+    /// Kertas A4 dengan margin, tegak atau mendatar mengikuti gambar.
+    A4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageFormat {
+    Jpeg,
+    Png,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -90,22 +151,43 @@ impl ProcessOptions {
             Self::Split { .. } => "split",
             Self::Organize { .. } => "organize",
             Self::Compress { .. } => "compress",
+            Self::DocxToPdf {} => "docx-to-pdf",
+            Self::XlsxToPdf {} => "xlsx-to-pdf",
+            Self::PptxToPdf {} => "pptx-to-pdf",
+            Self::PdfToDocx {} => "pdf-to-docx",
+            Self::PdfToXlsx { .. } => "pdf-to-xlsx",
+            Self::PdfToPptx {} => "pdf-to-pptx",
+            Self::ImageToPdf { .. } => "image-to-pdf",
+            Self::PdfToImage { .. } => "pdf-to-image",
+        }
+    }
+
+    /// Urutan file yang diminta, untuk tool yang menerima beberapa file.
+    pub fn file_order(&self) -> Option<&[Uuid]> {
+        match self {
+            Self::Merge { file_ids } | Self::ImageToPdf { file_ids, .. } => Some(file_ids),
+            _ => None,
         }
     }
 
     /// Pemeriksaan yang tidak membutuhkan isi dokumen.
     pub fn validate(&self, max_pages: u32) -> Result<(), AppError> {
-        match self {
-            Self::Merge { file_ids } => {
-                if file_ids.len() < 2 {
-                    return Err(AppError::NotEnoughFiles { min: 2 });
-                }
-                if file_ids.iter().collect::<HashSet<_>>().len() != file_ids.len() {
-                    return Err(AppError::InvalidOptions(
-                        "Urutan file tidak sesuai dengan daftar file.",
-                    ));
-                }
+        if let Some(ids) = self.file_order() {
+            let min = if matches!(self, Self::Merge { .. }) {
+                2
+            } else {
+                1
+            };
+            if ids.len() < min as usize {
+                return Err(AppError::NotEnoughFiles { min });
             }
+            if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
+                return Err(AppError::InvalidOptions(
+                    "Urutan file tidak sesuai dengan daftar file.",
+                ));
+            }
+        }
+        match self {
             Self::Split { by } => by.validate(max_pages)?,
             Self::Organize { pages } => {
                 if pages.is_empty() {
@@ -126,10 +208,49 @@ impl ProcessOptions {
                     ));
                 }
             }
-            Self::Compress { .. } => {}
+            Self::PdfToImage { dpi, ranges, .. } => {
+                if !(MIN_DPI..=MAX_DPI).contains(dpi) {
+                    return Err(AppError::InvalidOptions(
+                        "Resolusi harus antara 72 dan 300 dpi.",
+                    ));
+                }
+                if !ranges.is_empty() {
+                    check_ranges(ranges, max_pages)?;
+                }
+            }
+            Self::Merge { .. }
+            | Self::Compress { .. }
+            | Self::DocxToPdf {}
+            | Self::XlsxToPdf {}
+            | Self::PptxToPdf {}
+            | Self::PdfToDocx {}
+            | Self::PdfToXlsx { .. }
+            | Self::PdfToPptx {}
+            | Self::ImageToPdf { .. } => {}
         }
         Ok(())
     }
+}
+
+fn check_ranges(ranges: &[PageRange], max_pages: u32) -> Result<(), AppError> {
+    if ranges.is_empty() {
+        return Err(AppError::InvalidOptions("Isi minimal satu halaman."));
+    }
+    if ranges.iter().any(|r| r.from == 0 || r.to < r.from) {
+        return Err(AppError::InvalidOptions(
+            "Rentang halaman harus dimulai dari 1 dan berurutan naik.",
+        ));
+    }
+    if ranges.len() > MAX_OUTPUT_FILES as usize {
+        return Err(AppError::TooManyOutputs {
+            max: MAX_OUTPUT_FILES,
+        });
+    }
+    let total: u64 = ranges.iter().map(|r| u64::from(r.to - r.from) + 1).sum();
+    if total > u64::from(max_pages) {
+        return Err(AppError::TooManyPages { max: max_pages });
+    }
+    Ok(())
 }
 
 impl SplitBy {
@@ -140,26 +261,7 @@ impl SplitBy {
                 "Jumlah halaman per file minimal 1.",
             )),
             Self::Chunks { .. } => Ok(()),
-            Self::Ranges { ranges } | Self::Extract { ranges } => {
-                if ranges.is_empty() {
-                    return Err(AppError::InvalidOptions("Isi minimal satu halaman."));
-                }
-                if ranges.iter().any(|r| r.from == 0 || r.to < r.from) {
-                    return Err(AppError::InvalidOptions(
-                        "Rentang halaman harus dimulai dari 1 dan berurutan naik.",
-                    ));
-                }
-                if ranges.len() > MAX_OUTPUT_FILES as usize {
-                    return Err(AppError::TooManyOutputs {
-                        max: MAX_OUTPUT_FILES,
-                    });
-                }
-                let total: u64 = ranges.iter().map(|r| u64::from(r.to - r.from) + 1).sum();
-                if total > u64::from(max_pages) {
-                    return Err(AppError::TooManyPages { max: max_pages });
-                }
-                Ok(())
-            }
+            Self::Ranges { ranges } | Self::Extract { ranges } => check_ranges(ranges, max_pages),
         }
     }
 
@@ -228,6 +330,54 @@ mod tests {
             check(json!({"tool": "compress", "preset": "light", "perintah": "x"})),
             Err("PARSE")
         );
+        let image = |dpi, ranges| json!({"tool": "pdf-to-image", "format": "png", "dpi": dpi, "ranges": ranges});
+        assert_eq!(check(image(150, json!([]))), Ok(()));
+        assert_eq!(check(image(301, json!([]))), Err("INVALID_OPTIONS"));
+        assert_eq!(
+            check(image(150, json!([{"from": 3, "to": 2}]))),
+            Err("INVALID_OPTIONS")
+        );
+        assert_eq!(
+            check(json!({"tool": "image-to-pdf", "file_ids": [], "page_size": "a4"})),
+            Err("NOT_ENOUGH_FILES")
+        );
+        assert_eq!(check(json!({"tool": "docx-to-pdf"})), Ok(()));
+        assert_eq!(
+            check(json!({"tool": "docx-to-pdf", "filter": "x"})),
+            Err("PARSE")
+        );
+    }
+
+    /// Opsi disimpan sebagai JSON lalu dibaca worker, jadi tag-nya harus sama dengan ID tool.
+    #[test]
+    fn stored_tag_matches_the_tool_id() {
+        for options in [
+            ProcessOptions::DocxToPdf {},
+            ProcessOptions::XlsxToPdf {},
+            ProcessOptions::PptxToPdf {},
+            ProcessOptions::PdfToDocx {},
+            ProcessOptions::PdfToXlsx {
+                numbers: NumberFormat::Auto,
+            },
+            ProcessOptions::PdfToPptx {},
+            ProcessOptions::ImageToPdf {
+                file_ids: vec![],
+                page_size: PageSize::A4,
+            },
+            ProcessOptions::PdfToImage {
+                format: ImageFormat::Jpeg,
+                dpi: 150,
+                ranges: vec![],
+            },
+        ] {
+            let stored = serde_json::to_value(&options).unwrap();
+            assert_eq!(stored["tool"], options.tool_id());
+            assert!(crate::processing::find_tool(options.tool_id()).is_some());
+            assert_eq!(
+                serde_json::from_value::<ProcessOptions>(stored).unwrap(),
+                options
+            );
+        }
     }
 
     #[test]

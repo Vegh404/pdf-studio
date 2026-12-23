@@ -46,6 +46,12 @@ pub enum AppError {
     OutputTooLarge,
     #[error("result is not smaller than the input")]
     NotSmaller,
+    #[error("document has no text to rebuild")]
+    NeedsOcr,
+    #[error("no tables found")]
+    NoTables,
+    #[error("image too large")]
+    ImageTooLarge,
     #[error("processing timed out")]
     ProcessingTimeout,
     #[error("processing failed: {0}")]
@@ -90,6 +96,9 @@ impl AppError {
             Self::TooManyOutputs { .. } => "TOO_MANY_OUTPUTS",
             Self::OutputTooLarge => "OUTPUT_TOO_LARGE",
             Self::NotSmaller => "NOT_SMALLER",
+            Self::NeedsOcr => "NEEDS_OCR",
+            Self::NoTables => "NO_TABLES",
+            Self::ImageTooLarge => "IMAGE_TOO_LARGE",
             Self::ProcessingTimeout => "PROCESSING_TIMEOUT",
             Self::ProcessingFailed(_) => "PROCESSING_FAILED",
             Self::InFile { source, .. } => source.code(),
@@ -129,7 +138,7 @@ impl AppError {
             Self::InvalidOptions(message) => (*message).into(),
             Self::NotEnoughFiles { min } => format!("Unggah minimal {min} file dulu."),
             Self::PasswordProtected => {
-                "PDF ini terkunci password atau dibatasi pemiliknya. Buka kuncinya dulu, lalu \
+                "File ini terkunci password atau dibatasi pemiliknya. Buka kuncinya dulu, lalu \
                  unggah lagi."
                     .into()
             }
@@ -146,6 +155,19 @@ impl AppError {
             Self::NotSmaller => {
                 "File ini tidak bisa diperkecil lagi dengan preset ini. File asli tidak berubah."
                     .into()
+            }
+            Self::NeedsOcr => {
+                "Dokumen ini berisi gambar hasil scan tanpa teks, jadi belum bisa diubah menjadi \
+                 dokumen editable. Teksnya harus dikenali dulu dengan OCR."
+                    .into()
+            }
+            Self::NoTables => {
+                "Tidak ada tabel yang terdeteksi di dokumen ini, jadi tidak ada yang bisa \
+                 dipindahkan ke Excel."
+                    .into()
+            }
+            Self::ImageTooLarge => {
+                "Ukuran gambar terlalu besar untuk diolah. Pakai resolusi yang lebih rendah.".into()
             }
             Self::ProcessingTimeout => {
                 "Dokumen ini terlalu lama diproses. Coba dengan file yang lebih kecil.".into()

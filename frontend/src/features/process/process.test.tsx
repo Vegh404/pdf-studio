@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../lib/api';
 import { UploadPanel } from '../upload/UploadPanel';
@@ -41,9 +42,12 @@ const file = (id: string, role: api.JobFile['role'], size_bytes = 1000): api.Job
 });
 
 /** Membuka tool dengan file yang sudah terunggah, seperti setelah halaman dimuat ulang. */
-async function open(id: string, inputs = ['a']) {
+async function open(id: string, inputs = ['a'], extension = 'pdf') {
   sessionStorage.setItem(`pdf-studio-job-${id}`, 'job-1');
-  const files = inputs.map((name) => file(name, 'input'));
+  const files = inputs.map((name) => ({
+    ...file(name, 'input'),
+    name: `${name}.${extension}`,
+  }));
   vi.mocked(api.getJob).mockResolvedValue({ job: JOB, files });
   const tool: api.Tool = {
     id,
@@ -52,14 +56,16 @@ async function open(id: string, inputs = ['a']) {
     category: 'organize',
     status: 'available',
     accepts: ['pdf'],
-    multiple: id === 'merge',
+    multiple: id === 'merge' || id === 'image-to-pdf',
   };
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <UploadPanel tool={tool} limits={LIMITS} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <UploadPanel tool={tool} limits={LIMITS} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
-  await screen.findByText(`${inputs[0]}.pdf`);
+  await screen.findByText(`${inputs[0]}.${extension}`);
 }
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -152,5 +158,68 @@ describe('proses', () => {
       await screen.findByText('Tidak bisa diperkecil lagi.', {}, { timeout: 3000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kompres PDF' })).toBeEnabled();
+  });
+
+  it('mengubah dokumen Office tanpa menunggu pratinjau PDF', async () => {
+    await open('docx-to-pdf', ['surat'], 'docx');
+    expect(screen.getByText(/Makro tidak dijalankan/)).toBeInTheDocument();
+    click('Ubah ke PDF');
+    expect(await sent()).toEqual({ tool: 'docx-to-pdf' });
+  });
+
+  it('menjelaskan batasan dan menawarkan ekspor gambar', async () => {
+    await open('pdf-to-docx');
+    expect(screen.getByText(/tidak identik 100%/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /sebagai gambar/ })).toHaveAttribute(
+      'href',
+      '/tools/pdf-to-image',
+    );
+    expect(screen.getByText(/bukan dokumen Office editable/)).toBeInTheDocument();
+    click('Ubah ke Word');
+    expect(await sent()).toEqual({ tool: 'pdf-to-docx' });
+  });
+
+  it('mengirim gaya angka untuk Excel', async () => {
+    await open('pdf-to-xlsx');
+    fireEvent.click(screen.getByRole('radio', { name: /Indonesia/ }));
+    click('Ubah ke Excel');
+    expect(await sent()).toEqual({ tool: 'pdf-to-xlsx', numbers: 'indonesian' });
+  });
+
+  it('mengirim urutan gambar dan ukuran halaman', async () => {
+    await open('image-to-pdf', ['x', 'y'], 'png');
+    expect(screen.getByRole('button', { name: 'Geser x.png' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Kertas A4/ }));
+    click('Jadikan PDF 2 halaman');
+    expect(await sent()).toEqual({ tool: 'image-to-pdf', file_ids: ['x', 'y'], page_size: 'a4' });
+  });
+
+  it('membatasi jumlah gambar yang diekspor', async () => {
+    await open('pdf-to-image');
+    const run = screen.getByRole('button', { name: 'Ekspor gambar' });
+    // Dokumen 4 halaman, batas server 3 file.
+    expect(run).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '2-3' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Cetak/ }));
+    fireEvent.click(run);
+    expect(await sent()).toEqual({
+      tool: 'pdf-to-image',
+      format: 'jpeg',
+      dpi: 300,
+      ranges: [{ from: 2, to: 3 }],
+    });
+  });
+
+  it('tidak menawarkan pratinjau untuk hasil Office', async () => {
+    await open('pdf-to-docx');
+    vi.mocked(api.getJob).mockResolvedValue({
+      job: { ...JOB, status: 'completed' },
+      files: [{ ...file('hasil', 'output'), name: 'hasil.docx', page_count: null }],
+    });
+    vi.mocked(api.startProcess).mockResolvedValue({ ...JOB, status: 'processing' });
+    click('Ubah ke Word');
+    expect(await screen.findByText('hasil.docx', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pratinjau hasil.docx' })).toBeNull();
+    expect(screen.getByText(/Disusun ulang dari PDF/)).toBeInTheDocument();
   });
 });

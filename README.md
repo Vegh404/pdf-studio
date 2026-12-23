@@ -1,14 +1,15 @@
 # PDF Studio
 
-Aplikasi web untuk mengolah PDF dan dokumen Office, dirancang untuk di-host sendiri dan dipakai tanpa akun. Setiap file kedaluwarsa 30 menit setelah unggahan pertama.
+A self-hosted web app for working with PDF and Office documents. No account is needed, and every file expires 30 minutes after the first upload.
 
-**Status: dalam pengembangan.** Gabung, pisah, atur halaman, dan kompres PDF sudah berfungsi. Konversi Office dan gambar, editor, serta OCR belum tersedia.
+**Status: in development.** Merging, splitting, page organizing, compression, and conversion between PDF, Office, and images work. The editor and OCR are not available yet. The user interface is in Indonesian.
 
 - Backend: Rust, Axum, SQLx, PostgreSQL
-- Engine PDF: qpdf, lopdf, PDF.js
+- Document engines: qpdf, PDFium, LibreOffice, lopdf, PDF.js
 - Frontend: React, TypeScript, Vite, Tailwind CSS
 
-## Dokumentasi
+## Documentation
 
-- [Panduan development](docs/PENGEMBANGAN.md)
-- [Rencana arsitektur](docs/RENCANA_ARSITEKTUR.md)
+- [Development guide](docs/DEVELOPMENT.md)
+- [Conversion: how it works, limits, and licenses](docs/CONVERSION.md)
+- [Architecture plan](docs/ARCHITECTURE.md)

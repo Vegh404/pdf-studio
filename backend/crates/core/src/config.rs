@@ -35,6 +35,10 @@ pub struct Config {
     pub max_concurrent_uploads: usize,
     pub cleanup_interval: Duration,
     pub qpdf_path: PathBuf,
+    /// Program utama LibreOffice.
+    pub soffice_path: PathBuf,
+    /// Pustaka dinamis PDFium.
+    pub pdfium_path: PathBuf,
     pub worker_concurrency: usize,
     pub process_timeout: Duration,
     pub max_pages_per_job: u32,
@@ -201,6 +205,14 @@ impl Config {
             max_concurrent_uploads: r.in_range("MAX_CONCURRENT_UPLOADS", 8, 1, 256),
             cleanup_interval: Duration::from_secs(r.in_range("CLEANUP_INTERVAL_SECS", 60, 1, 300)),
             qpdf_path: PathBuf::from(r.raw("QPDF_PATH").unwrap_or_else(|| "qpdf".into())),
+            soffice_path: PathBuf::from(
+                r.raw("SOFFICE_PATH")
+                    .unwrap_or_else(|| "/usr/lib/libreoffice/program/soffice.bin".into()),
+            ),
+            pdfium_path: PathBuf::from(
+                r.raw("PDFIUM_PATH")
+                    .unwrap_or_else(|| "/opt/pdfium/lib/libpdfium.so".into()),
+            ),
             worker_concurrency: r.in_range("WORKER_CONCURRENCY", 2, 1, 32),
             process_timeout: Duration::from_secs(r.in_range("PROCESS_TIMEOUT_SECS", 120, 5, 900)),
             max_pages_per_job: r.in_range("MAX_PAGES_PER_JOB", 2000, 1, 20_000),

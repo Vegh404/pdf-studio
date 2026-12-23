@@ -1,8 +1,9 @@
 import { Download, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { downloadUrl, type JobFile } from '../../lib/api';
+import { ImageViewer } from '../pdf/ImageViewer';
 import { PdfViewer } from '../pdf/PdfViewer';
-import { formatSize } from '../upload/files';
+import { formatSize, isImage, isPdf } from '../upload/files';
 
 interface Props {
   toolId: string;
@@ -32,6 +33,12 @@ function Savings({ before, after }: { before: number; after: number }) {
   );
 }
 
+const REBUILT: Record<string, string> = {
+  'pdf-to-docx': 'Word',
+  'pdf-to-xlsx': 'Excel',
+  'pdf-to-pptx': 'PowerPoint',
+};
+
 export function Results({ toolId, jobId, files }: Props) {
   const [opened, setOpened] = useState<JobFile | null>(null);
   const outputs = files.filter((file) => file.role === 'output');
@@ -40,6 +47,8 @@ export function Results({ toolId, jobId, files }: Props) {
   const [first] = outputs;
   if (!first) return null;
   const main = archive ?? first;
+  const Viewer = opened && isImage(opened.name) ? ImageViewer : PdfViewer;
+  const rebuilt = REBUILT[toolId];
 
   return (
     <section
@@ -62,6 +71,11 @@ export function Results({ toolId, jobId, files }: Props) {
       {toolId === 'compress' && input && (
         <Savings before={input.size_bytes} after={first.size_bytes} />
       )}
+      {rebuilt && (
+        <p className="border-b border-line px-5 py-3 text-sm leading-relaxed text-muted">
+          Disusun ulang dari PDF. Buka di {rebuilt} dan bandingkan dengan aslinya sebelum dipakai.
+        </p>
+      )}
       <ul className="max-h-96 divide-y divide-line overflow-y-auto">
         {outputs.map((file) => (
           <li key={file.id} className="flex items-center gap-1 py-2 pr-3 pl-5">
@@ -74,14 +88,16 @@ export function Results({ toolId, jobId, files }: Props) {
                 {file.page_count !== null && ` · ${file.page_count} halaman`}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpened(file)}
-              aria-label={`Pratinjau ${file.name}`}
-              className={ICON_BUTTON}
-            >
-              <Eye size={18} aria-hidden />
-            </button>
+            {(isPdf(file.name) || isImage(file.name)) && (
+              <button
+                type="button"
+                onClick={() => setOpened(file)}
+                aria-label={`Pratinjau ${file.name}`}
+                className={ICON_BUTTON}
+              >
+                <Eye size={18} aria-hidden />
+              </button>
+            )}
             <a
               href={downloadUrl(jobId, file.id)}
               download
@@ -94,7 +110,7 @@ export function Results({ toolId, jobId, files }: Props) {
         ))}
       </ul>
       {opened && (
-        <PdfViewer
+        <Viewer
           name={opened.name}
           size={opened.size_bytes}
           source={downloadUrl(jobId, opened.id)}

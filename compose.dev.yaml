@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_USER: pdf_studio
       POSTGRES_DB: pdf_studio
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env, hanya huruf dan angka}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, letters and digits only}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -48,7 +48,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      # Kompilasi pertama membutuhkan waktu lama.
+      # The first compilation takes a long time.
       start_period: 15m
 
   cleanup-worker:
@@ -68,7 +68,7 @@ services:
       - job_data:/data/jobs
     restart: unless-stopped
     depends_on:
-      # API menjalankan migration dan menyiapkan storage.
+      # The API runs migrations and prepares storage.
       api:
         condition: service_healthy
     healthcheck:
@@ -95,7 +95,7 @@ services:
       - ./backend:/app/backend:ro
       - cargo_cache:/cache
       - job_data:/data/jobs
-    # Dokumen berbahaya tidak boleh menghabiskan memori seluruh server.
+    # A malicious document must not use up the memory of the whole server.
     mem_limit: 4g
     restart: unless-stopped
     depends_on:

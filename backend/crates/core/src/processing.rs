@@ -75,7 +75,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Docx],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "xlsx-to-pdf",
@@ -84,7 +84,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Xlsx],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "pptx-to-pdf",
@@ -93,7 +93,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Pptx],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "pdf-to-docx",
@@ -102,7 +102,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Pdf],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "pdf-to-xlsx",
@@ -111,7 +111,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Pdf],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "pdf-to-pptx",
@@ -120,7 +120,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Pdf],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "image-to-pdf",
@@ -129,7 +129,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Jpeg, Png],
         true,
-        UploadOnly,
+        Available,
     ),
     tool(
         "pdf-to-image",
@@ -138,7 +138,7 @@ pub static TOOLS: &[Tool] = &[
         Convert,
         &[Pdf],
         false,
-        UploadOnly,
+        Available,
     ),
     tool(
         "edit",

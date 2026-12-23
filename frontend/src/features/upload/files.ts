@@ -35,3 +35,6 @@ export function checkFile(file: File, tool: Tool, limits: Limits): string | null
   }
   return null;
 }
+
+export const isPdf = (name: string) => /\.pdf$/i.test(name);
+export const isImage = (name: string) => /\.(jpe?g|png)$/i.test(name);

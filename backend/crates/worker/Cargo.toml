@@ -11,13 +11,16 @@ futures-util.workspace = true
 image.workspace = true
 lopdf.workspace = true
 pdf-studio-core.workspace = true
+pdfium-render.workspace = true
+quick-xml.workspace = true
+rust_xlsxwriter.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 tokio = { workspace = true, features = ["process"] }
 tokio-util.workspace = true
 tracing.workspace = true
 uuid.workspace = true
-zip.workspace = true
+zip = { workspace = true, features = ["deflate-flate2"] }
 
 [dev-dependencies]
 chrono.workspace = true
