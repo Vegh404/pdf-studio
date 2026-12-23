@@ -30,6 +30,14 @@ Buka <http://localhost:5173>. Frontend meneruskan `/api` ke `http://127.0.0.1:80
 
 Hentikan API dan frontend dengan Ctrl+C, lalu `.\scripts\db.ps1 stop`. Database perlu dijalankan lagi setelah komputer restart.
 
+## Upload dan akses job
+
+1. `POST /api/jobs` dengan `{"tool":"merge"}` membuat job. Token akses dikirim lewat cookie `pdf_job` yang `HttpOnly` dan hanya berlaku untuk job itu. Klien non-browser dapat mengirim nilainya sebagai `Authorization: Bearer <token>`.
+2. `POST /api/jobs/{id}/files` menerima satu file per request dalam field multipart `file`. File pertama yang diterima memulai masa simpan 30 menit.
+3. `GET /api/jobs/{id}` mengembalikan status, daftar file, dan waktu kedaluwarsa. `GET /api/jobs/{id}/download/{file_id}` mengunduh file.
+
+Isi file, ekstensi, dan Content-Type harus cocok. Setelah masa simpan habis, semua endpoint job menjawab `410`. **Penghapusan fisik otomatis belum ada**, jadi file job yang kedaluwarsa atau dibatalkan masih tersisa di `STORAGE_ROOT`.
+
 ## Konfigurasi
 
 Konfigurasi dibaca dari `.env` di folder proyek. Contohnya ada di `.env.example`. API menolak berjalan jika ada nilai yang salah dan menyebutkan semua masalah sekaligus, tanpa menampilkan isi nilainya.

@@ -1,7 +1,12 @@
 //! Tipe domain yang dipakai lintas modul.
 
+use chrono::{DateTime, Utc};
 use serde::Serialize;
+use sqlx::FromRow;
 use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::formats::FileFormat;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -17,6 +22,8 @@ pub enum ToolCategory {
 #[serde(rename_all = "snake_case")]
 pub enum ToolStatus {
     Available,
+    /// Unggahan sudah berfungsi, pemrosesnya belum.
+    UploadOnly,
     ComingSoon,
 }
 
@@ -27,4 +34,41 @@ pub struct Tool {
     pub description: &'static str,
     pub category: ToolCategory,
     pub status: ToolStatus,
+    pub accepts: &'static [FileFormat],
+    pub multiple: bool,
+}
+
+#[derive(Debug, Clone, FromRow)]
+pub struct Job {
+    pub id: Uuid,
+    pub tool_type: String,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    /// Kosong sampai upload pertama diterima.
+    pub expires_at: Option<DateTime<Utc>>,
+    /// Batas akses: `expires_at`, atau batas job tanpa upload.
+    pub deadline: DateTime<Utc>,
+    /// Jam database, satu-satunya acuan waktu untuk expiry.
+    pub server_time: DateTime<Utc>,
+}
+
+impl Job {
+    /// Input hanya boleh berubah sebelum pemrosesan dimulai.
+    pub fn accepts_changes(&self) -> bool {
+        matches!(self.status.as_str(), "created" | "uploading")
+    }
+}
+
+#[derive(Debug, Clone, FromRow, Serialize, ToSchema)]
+pub struct JobFile {
+    pub id: Uuid,
+    #[serde(rename = "name")]
+    pub original_name: String,
+    #[serde(skip)]
+    pub relative_path: String,
+    pub mime_type: String,
+    pub size_bytes: i64,
+    #[serde(rename = "role")]
+    pub file_role: String,
+    pub created_at: DateTime<Utc>,
 }

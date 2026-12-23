@@ -5,7 +5,7 @@ const RULES = [
   },
   {
     title: 'Akses ditutup tepat waktu',
-    body: 'Begitu 30 menit lewat, file tidak bisa dibuka lagi. Penghapusan dari penyimpanan menyusul melalui proses terpisah.',
+    body: 'Begitu 30 menit lewat, file tidak bisa dibuka lagi. Penghapusan dari penyimpanan dilakukan oleh proses terpisah.',
   },
   {
     title: 'Hanya pemegang akses yang bisa membuka',
@@ -20,7 +20,8 @@ export function PrivacyPage() {
         Privasi dan masa simpan file
       </h1>
       <p className="mt-4 leading-relaxed text-muted">
-        PDF Studio belum menerima unggahan. Aturan berikut berlaku sejak unggahan dibuka.
+        PDF Studio masih dalam pengembangan. Jangan mengunggah dokumen penting dulu: akses ke file
+        ditutup setelah 30 menit, tetapi penghapusan otomatis dari penyimpanan belum aktif.
       </p>
       <dl className="mt-10 space-y-8">
         {RULES.map(({ title, body }) => (

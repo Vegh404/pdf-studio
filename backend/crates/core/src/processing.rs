@@ -1,101 +1,143 @@
 //! Katalog tool. Sebuah tool baru boleh `Available` setelah pemrosesnya nyata dan teruji.
 
-use crate::models::{
-    Tool,
-    ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize},
-    ToolStatus,
+use crate::{
+    formats::FileFormat::{self, Docx, Jpeg, Pdf, Png, Pptx, Xlsx},
+    models::{
+        Tool,
+        ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize},
+        ToolStatus,
+    },
 };
 
-const fn soon(
+const fn upload_only(
     id: &'static str,
     name: &'static str,
     description: &'static str,
     category: ToolCategory,
+    accepts: &'static [FileFormat],
+    multiple: bool,
 ) -> Tool {
     Tool {
         id,
         name,
         description,
         category,
-        status: ToolStatus::ComingSoon,
+        status: ToolStatus::UploadOnly,
+        accepts,
+        multiple,
     }
 }
 
 pub static TOOLS: &[Tool] = &[
-    soon(
+    upload_only(
         "merge",
         "Gabung PDF",
         "Satukan beberapa PDF dengan urutan pilihan Anda.",
         Organize,
+        &[Pdf],
+        true,
     ),
-    soon(
+    upload_only(
         "split",
         "Pisah PDF",
         "Ambil halaman atau rentang menjadi file sendiri.",
         Organize,
+        &[Pdf],
+        false,
     ),
-    soon(
+    upload_only(
         "compress",
         "Kompres PDF",
         "Perkecil ukuran file dan lihat selisihnya.",
         Optimize,
+        &[Pdf],
+        false,
     ),
-    soon(
+    upload_only(
         "docx-to-pdf",
         "Word ke PDF",
         "Ubah dokumen DOCX menjadi PDF.",
         Convert,
+        &[Docx],
+        false,
     ),
-    soon(
+    upload_only(
         "xlsx-to-pdf",
         "Excel ke PDF",
         "Ubah lembar kerja XLSX menjadi PDF.",
         Convert,
+        &[Xlsx],
+        false,
     ),
-    soon(
+    upload_only(
         "pptx-to-pdf",
         "PowerPoint ke PDF",
         "Ubah presentasi PPTX menjadi PDF.",
         Convert,
+        &[Pptx],
+        false,
     ),
-    soon(
+    upload_only(
         "pdf-to-docx",
         "PDF ke Word",
         "Susun ulang teks menjadi dokumen editable.",
         Convert,
+        &[Pdf],
+        false,
     ),
-    soon(
+    upload_only(
         "pdf-to-xlsx",
         "PDF ke Excel",
         "Deteksi tabel menjadi baris dan kolom.",
         Convert,
+        &[Pdf],
+        false,
     ),
-    soon(
+    upload_only(
         "pdf-to-pptx",
         "PDF ke PowerPoint",
         "Susun ulang halaman menjadi slide.",
         Convert,
+        &[Pdf],
+        false,
     ),
-    soon(
+    upload_only(
         "image-to-pdf",
         "Gambar ke PDF",
         "Jadikan JPG dan PNG satu file PDF.",
         Convert,
+        &[Jpeg, Png],
+        true,
     ),
-    soon(
+    upload_only(
         "pdf-to-image",
         "PDF ke Gambar",
         "Ekspor halaman menjadi JPG atau PNG.",
         Convert,
+        &[Pdf],
+        false,
     ),
-    soon(
+    upload_only(
         "edit",
         "Edit PDF",
         "Tambah teks, gambar, sorotan, dan tanda tangan.",
         Edit,
+        &[Pdf],
+        false,
     ),
-    soon("ocr", "OCR", "Kenali teks pada dokumen hasil scan.", Ocr),
+    upload_only(
+        "ocr",
+        "OCR",
+        "Kenali teks pada dokumen hasil scan.",
+        Ocr,
+        &[Pdf, Jpeg, Png],
+        false,
+    ),
 ];
+
+pub fn find_tool(id: &str) -> Option<&'static Tool> {
+    TOOLS.iter().find(|tool| tool.id == id)
+}
 
 #[cfg(test)]
 mod tests {

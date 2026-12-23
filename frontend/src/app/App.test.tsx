@@ -11,7 +11,9 @@ const TOOLS = {
       name: 'Gabung PDF',
       description: 'Satukan.',
       category: 'organize',
-      status: 'coming_soon',
+      status: 'upload_only',
+      accepts: ['pdf'],
+      multiple: true,
     },
     {
       id: 'docx-to-pdf',
@@ -19,9 +21,16 @@ const TOOLS = {
       description: 'Ubah DOCX.',
       category: 'convert',
       status: 'coming_soon',
+      accepts: ['docx'],
+      multiple: false,
     },
   ],
-  limits: { max_upload_bytes: 1, max_files_per_job: 1, retention_minutes: 30 },
+  limits: {
+    max_upload_bytes: 1024,
+    max_files_per_job: 2,
+    max_job_bytes: 4096,
+    retention_minutes: 30,
+  },
 };
 
 function open(path: string) {
@@ -38,15 +47,18 @@ function open(path: string) {
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe('halaman tools', () => {
-  it('menampilkan dan menyaring tool tanpa tombol palsu', async () => {
+  it('menyaring tool dan hanya menautkan yang berfungsi', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => respond(TOOLS)),
     );
     open('/tools');
     expect(await screen.findByText('Gabung PDF')).toBeInTheDocument();
-    expect(screen.getAllByText('Segera hadir')).toHaveLength(2);
-    expect(screen.queryByRole('link', { name: /Gabung PDF/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Gabung PDF' })).toHaveAttribute(
+      'href',
+      '/tools/merge',
+    );
+    expect(screen.queryByRole('link', { name: 'Word ke PDF' })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Cari tool'), { target: { value: 'word' } });
     expect(screen.queryByText('Gabung PDF')).not.toBeInTheDocument();

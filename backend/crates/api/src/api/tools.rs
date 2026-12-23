@@ -15,6 +15,7 @@ pub struct ToolList {
 pub struct Limits {
     pub max_upload_bytes: u64,
     pub max_files_per_job: u32,
+    pub max_job_bytes: u64,
     pub retention_minutes: u32,
 }
 
@@ -26,6 +27,7 @@ pub async fn list(State(state): State<AppState>) -> Json<ToolList> {
         limits: Limits {
             max_upload_bytes: state.config.max_upload_bytes,
             max_files_per_job: state.config.max_files_per_job,
+            max_job_bytes: state.config.max_job_bytes,
             retention_minutes: state.config.retention.minutes(),
         },
     })

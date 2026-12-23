@@ -1,5 +1,7 @@
 //! Query database. Handler HTTP tidak menulis SQL sendiri.
 
+pub mod jobs;
+
 use sqlx::PgPool;
 
 use crate::errors::AppError;

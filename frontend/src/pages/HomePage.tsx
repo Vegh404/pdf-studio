@@ -95,8 +95,8 @@ export function HomePage() {
           Dokumen Anda hanya singgah 30 menit
         </h2>
         <p className="mt-4 max-w-2xl leading-relaxed">
-          Saat unggahan dibuka, setiap file dan hasilnya kedaluwarsa 30 menit setelah unggahan
-          pertama. Waktu itu tidak bertambah walaupun file dibuka atau diunduh.
+          Setiap file dan hasilnya kedaluwarsa 30 menit setelah unggahan pertama. Waktu itu tidak
+          bertambah walaupun file dibuka atau diunduh.
         </p>
         <Link to="/privasi" className="mt-6 inline-block font-bold underline underline-offset-4">
           Baca aturan privasi

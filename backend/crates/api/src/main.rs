@@ -1,7 +1,7 @@
-use std::{error::Error, net::SocketAddr, process::ExitCode, sync::Arc};
+use std::{error::Error, net::SocketAddr, process::ExitCode};
 
 use pdf_studio_api::{AppState, build_router};
-use pdf_studio_core::{config::Config, database, storage, telemetry, workers};
+use pdf_studio_core::{config::Config, database, telemetry, workers};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -40,13 +40,10 @@ async fn run() -> Result<(), Box<dyn Error>> {
         database::migrate(&pool).await?;
         tracing::info!("migrations applied");
     }
-    storage::prepare_root(&config.storage_root).await?;
-
     let address = SocketAddr::new(config.host, config.port);
-    let router = build_router(AppState {
-        pool: pool.clone(),
-        config: Arc::new(config),
-    })?;
+    let state = AppState::new(pool.clone(), config);
+    state.storage.prepare().await?;
+    let router = build_router(state)?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!(%address, "API listening");
     axum::serve(listener, router)

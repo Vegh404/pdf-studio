@@ -20,7 +20,7 @@ pub struct ErrorResponse {
 pub struct ErrorBody {
     #[schema(example = "NOT_FOUND")]
     pub code: &'static str,
-    pub message: &'static str,
+    pub message: String,
     pub request_id: String,
 }
 
@@ -37,7 +37,18 @@ impl IntoResponse for ApiError {
         let status = match &self.0 {
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            AppError::InvalidRequest => StatusCode::BAD_REQUEST,
+            AppError::JobExpired | AppError::JobCancelled => StatusCode::GONE,
+            AppError::JobLocked | AppError::TooManyFiles { .. } => StatusCode::CONFLICT,
+            AppError::FileTooLarge { .. } | AppError::JobTooLarge { .. } => {
+                StatusCode::PAYLOAD_TOO_LARGE
+            }
+            AppError::UnsupportedFile | AppError::FileMismatch => {
+                StatusCode::UNSUPPORTED_MEDIA_TYPE
+            }
+            AppError::EmptyFile | AppError::CorruptFile => StatusCode::UNPROCESSABLE_ENTITY,
+            AppError::UploadTimeout => StatusCode::REQUEST_TIMEOUT,
+            AppError::Busy | AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if status.is_server_error() {

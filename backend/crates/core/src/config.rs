@@ -30,6 +30,9 @@ pub struct Config {
     pub storage_root: PathBuf,
     pub max_upload_bytes: u64,
     pub max_files_per_job: u32,
+    pub max_job_bytes: u64,
+    pub upload_timeout: Duration,
+    pub max_concurrent_uploads: usize,
     pub retention: Retention,
     pub cors_allowed_origins: Vec<String>,
     pub log_format: LogFormat,
@@ -167,6 +170,11 @@ impl Config {
         }
 
         let max_upload_mb: u64 = r.in_range("MAX_UPLOAD_MB", 50, 1, 1024);
+        let max_job_mb: u64 = r.in_range("MAX_JOB_MB", 200, 1, 10_240);
+        if max_job_mb < max_upload_mb {
+            r.problems
+                .push("MAX_JOB_MB tidak boleh lebih kecil dari MAX_UPLOAD_MB".into());
+        }
         let config = Self {
             env,
             host: r.parse("API_HOST", IpAddr::from([127, 0, 0, 1])),
@@ -183,6 +191,9 @@ impl Config {
             storage_root,
             max_upload_bytes: max_upload_mb * 1024 * 1024,
             max_files_per_job: r.in_range("MAX_FILES_PER_JOB", 20, 1, 100),
+            max_job_bytes: max_job_mb * 1024 * 1024,
+            upload_timeout: Duration::from_secs(r.in_range("UPLOAD_TIMEOUT_SECS", 300, 1, 1500)),
+            max_concurrent_uploads: r.in_range("MAX_CONCURRENT_UPLOADS", 8, 1, 256),
             retention: match retention {
                 Some(value) => value,
                 None => return Err(ConfigError(r.problems)),

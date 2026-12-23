@@ -5,6 +5,7 @@ pub mod cleanup;
 pub mod config;
 pub mod database;
 pub mod errors;
+pub mod formats;
 pub mod models;
 pub mod processing;
 pub mod repositories;

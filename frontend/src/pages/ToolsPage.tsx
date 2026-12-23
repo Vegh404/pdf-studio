@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { CATEGORIES, CATEGORY_ORDER } from '../features/tools/categories';
+import { LoadError } from '../features/tools/LoadError';
 import { ToolCard } from '../features/tools/ToolCard';
 import { useTools } from '../features/tools/useTools';
 
@@ -17,7 +18,8 @@ export function ToolsPage() {
     <div className="pt-12">
       <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tools</h1>
       <p className="mt-3 max-w-xl leading-relaxed text-muted">
-        Tool bertanda “Segera hadir” masih dikerjakan dan belum dapat dipakai.
+        Anda sudah bisa mencoba mengunggah file. Pemrosesannya masih dikerjakan dan dibuka satu per
+        satu.
       </p>
 
       <div className="relative mt-8 max-w-md">
@@ -51,18 +53,7 @@ export function ToolsPage() {
       )}
 
       {error && (
-        <div role="alert" className="mt-10 rounded-2xl border border-line bg-surface p-6">
-          <h2 className="font-bold">Daftar tool gagal dimuat</h2>
-          <p className="mt-1 text-muted">{error.message}</p>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="mt-4 min-h-11 cursor-pointer rounded-xl bg-brand px-5 font-bold text-on-brand disabled:cursor-default disabled:opacity-60"
-          >
-            {isFetching ? 'Memuat…' : 'Coba lagi'}
-          </button>
-        </div>
+        <LoadError message={error.message} retrying={isFetching} onRetry={() => void refetch()} />
       )}
 
       {data && matches.length === 0 && (
