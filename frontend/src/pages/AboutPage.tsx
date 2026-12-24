@@ -1,4 +1,5 @@
-import { Gauge, HeartHandshake, ShieldCheck } from 'lucide-react';
+import { Gauge, Globe, HeartHandshake, ShieldCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useText } from '../lib/i18n';
 
 /** Foto pribadi tidak ikut di repo; tanpa file itu halaman tampil tanpa foto. */
@@ -27,6 +28,24 @@ const PROFILES = [
     path: 'M7 0h10a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7Zm0 2.2A4.8 4.8 0 0 0 2.2 7v10A4.8 4.8 0 0 0 7 21.8h10a4.8 4.8 0 0 0 4.8-4.8V7A4.8 4.8 0 0 0 17 2.2ZM12 5.8a6.2 6.2 0 1 1 0 12.4 6.2 6.2 0 0 1 0-12.4Zm0 2.2a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm6.4-3.8a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8Z',
   },
 ];
+
+function ProfileLink(props: { icon: ReactNode; name: string; handle: string; url: string }) {
+  const t = useText();
+  return (
+    <li>
+      <a
+        href={props.url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex min-h-12 items-center gap-3 rounded-full border border-line bg-surface px-5 font-semibold transition-colors hover:border-brand hover:text-brand"
+      >
+        {props.icon}
+        {props.name} <span className="font-normal text-muted">{props.handle}</span>
+        <span className="sr-only">{t.about.newTab}</span>
+      </a>
+    </li>
+  );
+}
 
 export function AboutPage() {
   const t = useText();
@@ -85,21 +104,22 @@ export function AboutPage() {
 
       <h2 className="mt-10 text-lg font-bold">{t.about.findMe}</h2>
       <ul className="mt-3 flex flex-wrap gap-3">
-        {PROFILES.map(({ name, handle, url, path }) => (
-          <li key={name}>
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-12 items-center gap-3 rounded-full border border-line bg-surface px-5 font-semibold transition-colors hover:border-brand hover:text-brand"
-            >
+        <ProfileLink
+          icon={<Globe size={20} aria-hidden />}
+          name={t.about.portfolio}
+          handle="hwasalty.com"
+          url="https://hwasalty.com"
+        />
+        {PROFILES.map(({ path, ...profile }) => (
+          <ProfileLink
+            key={profile.name}
+            {...profile}
+            icon={
               <svg viewBox="0 0 24 24" className="size-5 fill-current" aria-hidden>
                 <path d={path} fillRule="evenodd" />
               </svg>
-              {name} <span className="font-normal text-muted">{handle}</span>
-              <span className="sr-only">{t.about.newTab}</span>
-            </a>
-          </li>
+            }
+          />
         ))}
       </ul>
     </article>

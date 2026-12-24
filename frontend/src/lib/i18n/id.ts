@@ -149,6 +149,7 @@ export const id = {
       'Proyek ini lebih dari sekadar software. Ini mimpi dari masa kuliahku yang akhirnya terwujud.',
     ],
     motto: 'Dibuat sepenuh hati, dibagikan untuk semua.',
+    portfolio: 'Portofolio',
     findMe: 'Temukan aku di sini',
     newTab: '(terbuka di tab baru)',
   },

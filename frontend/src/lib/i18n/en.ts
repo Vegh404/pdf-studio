@@ -151,6 +151,7 @@ export const en: Dictionary = {
       'This project is more than just software. It’s a dream from my college days, finally brought to life.',
     ],
     motto: 'Made with passion, shared with everyone.',
+    portfolio: 'Portfolio',
     findMe: 'Find me here',
     newTab: '(opens in a new tab)',
   },

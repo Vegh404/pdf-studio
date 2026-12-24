@@ -154,6 +154,10 @@ describe('kerangka aplikasi', () => {
     open('/');
     fireEvent.click(screen.getByRole('link', { name: 'hwasalty' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Mimpi kecil/);
+    expect(screen.getByRole('link', { name: /Portofolio/ })).toHaveAttribute(
+      'href',
+      'https://hwasalty.com',
+    );
     expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute(
       'href',
       'https://github.com/Vegh404',
