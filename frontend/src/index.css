@@ -26,6 +26,12 @@
   --chart-1: #5b3df5;
   --chart-2: #e0475b;
   --shadow: 0 10px 34px -6px rgb(80 70 200 / 0.18);
+  --title: linear-gradient(95deg, #1689ff, #5b3df5 60%, #9333ea);
+  --button: linear-gradient(95deg, #6d45fb, #4c2bdb);
+  --glow: rgb(91 61 245 / 0.45);
+  --sky: url('./assets/landscape.svg');
+  --card-1: var(--edit);
+  --card-2: var(--convert);
 }
 
 .dark {
@@ -49,6 +55,82 @@
   --chart-1: #8f7bff;
   --chart-2: #e8596b;
   --shadow: 0 14px 34px -10px rgb(0 0 0 / 0.55);
+  --title: linear-gradient(95deg, #5cb3ff, #a594ff 60%, #d08bff);
+}
+
+/*
+ * Tema warna. Tanpa data-color berlaku Lavender Dream di atas. Tema lain hanya menentukan rona dan
+ * kepekatan; terang-gelapnya sama untuk semua supaya kontras teks tetap terjaga.
+ */
+[data-color='ocean'] {
+  --hue: 238;
+  --vivid: 0.13;
+  --sky: url('./assets/landscape-ocean.svg');
+}
+[data-color='peach'] {
+  --hue: 14;
+  --vivid: 0.17;
+  --sky: url('./assets/landscape-peach.svg');
+}
+[data-color='mint'] {
+  --hue: 168;
+  --vivid: 0.1;
+  --sky: url('./assets/landscape-mint.svg');
+}
+[data-color='sunset'] {
+  --hue: 50;
+  --vivid: 0.14;
+  --sky: url('./assets/landscape-sunset.svg');
+}
+[data-color='midnight'] {
+  --hue: 266;
+  --vivid: 0.13;
+  --sky: url('./assets/landscape-midnight.svg');
+}
+
+:root[data-color] {
+  --card-1: oklch(0.7 var(--vivid) var(--hue));
+  --card-2: oklch(0.7 var(--vivid) var(--hue));
+  --canvas: oklch(0.965 0.018 var(--hue));
+  --line: oklch(0.895 0.035 var(--hue));
+  --ink: oklch(0.25 0.07 var(--hue));
+  --muted: oklch(0.43 0.06 var(--hue));
+  --brand: oklch(0.47 var(--vivid) var(--hue));
+  --veil: oklch(0.965 0.018 var(--hue) / 0.3);
+  --chart-1: var(--brand);
+  --shadow: 0 10px 34px -6px oklch(0.45 0.1 var(--hue) / 0.18);
+  --title: linear-gradient(
+    95deg,
+    oklch(0.55 var(--vivid) calc(var(--hue) - 25)),
+    var(--brand) 60%,
+    oklch(0.5 var(--vivid) calc(var(--hue) + 25))
+  );
+  --button: linear-gradient(
+    95deg,
+    oklch(0.54 var(--vivid) var(--hue)),
+    oklch(0.44 var(--vivid) var(--hue))
+  );
+  --glow: oklch(0.5 var(--vivid) var(--hue) / 0.45);
+}
+
+.dark[data-color] {
+  --canvas: oklch(0.21 0.045 var(--hue));
+  --surface: oklch(0.25 0.05 var(--hue));
+  --line: oklch(0.38 0.06 var(--hue));
+  --ink: oklch(0.95 0.015 var(--hue));
+  --muted: oklch(0.8 0.045 var(--hue));
+  --brand: oklch(0.77 0.115 var(--hue));
+  --on-brand: oklch(0.21 0.045 var(--hue));
+  --veil: oklch(0.17 0.045 var(--hue) / 0.8);
+  --glass: oklch(0.27 0.05 var(--hue) / 0.88);
+  --chart-1: oklch(0.68 0.12 var(--hue));
+  --shadow: 0 14px 34px -10px rgb(0 0 0 / 0.55);
+  --title: linear-gradient(
+    95deg,
+    oklch(0.8 0.115 calc(var(--hue) - 25)),
+    var(--brand) 60%,
+    oklch(0.77 0.115 calc(var(--hue) + 25))
+  );
 }
 
 @theme inline {
@@ -86,7 +168,7 @@
     z-index: -1;
     background:
       linear-gradient(var(--veil), var(--veil)),
-      url('./assets/landscape.svg') center / cover;
+      var(--sky) center / cover;
   }
   :focus-visible {
     outline: 3px solid var(--brand);
@@ -99,17 +181,14 @@
     @apply border border-line/70 bg-glass shadow-card backdrop-blur-md;
   }
   .title-gradient {
-    background: linear-gradient(95deg, #1689ff, #5b3df5 60%, #9333ea);
+    background: var(--title);
     background-clip: text;
     color: transparent;
   }
-  .dark .title-gradient {
-    background-image: linear-gradient(95deg, #5cb3ff, #a594ff 60%, #d08bff);
-  }
   .button-main {
     @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full px-6 font-bold text-white transition-transform;
-    background: linear-gradient(95deg, #6d45fb, #4c2bdb);
-    box-shadow: 0 8px 22px -4px rgb(91 61 245 / 0.45);
+    background: var(--button);
+    box-shadow: 0 8px 22px -4px var(--glow);
   }
   .button-main:not(:disabled):hover {
     transform: translateY(-2px);

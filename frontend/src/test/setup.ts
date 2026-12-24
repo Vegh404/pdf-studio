@@ -16,4 +16,5 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   document.documentElement.classList.remove('dark');
+  delete document.documentElement.dataset.color;
 });

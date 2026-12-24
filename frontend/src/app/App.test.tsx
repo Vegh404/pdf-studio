@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import themeScript from '../../public/theme.js?raw';
+import { COLOR_THEMES } from '../lib/theme';
 import { AppRoutes } from './AppRoutes';
 
 const TOOLS = {
@@ -110,6 +112,42 @@ describe('kerangka aplikasi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gunakan tema gelap' }));
     expect(document.documentElement).toHaveClass('dark');
     expect(localStorage.getItem('pdf-studio-theme')).toBe('dark');
+  });
+
+  it('mengganti warna, mengingatnya, dan bisa dikembalikan', () => {
+    open('/');
+    const button = screen.getByRole('button', { name: 'Tema warna' });
+    fireEvent.click(button);
+    expect(screen.getByRole('radio', { name: 'Lavender Dream' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ocean Breeze' }));
+    expect(document.documentElement.dataset.color).toBe('ocean');
+    expect(localStorage.getItem('pdf-studio-color')).toBe('ocean');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByRole('radio', { name: 'Lavender Dream' })).toBeChecked();
+    expect(document.documentElement.dataset.color).toBeUndefined();
+    expect(localStorage.getItem('pdf-studio-color')).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Lavender Dream' }), { key: 'Escape' });
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('memasang setiap warna tersimpan sebelum render dan mengabaikan nilai asing', () => {
+    const root = document.documentElement;
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    for (const { id } of COLOR_THEMES.slice(1)) {
+      localStorage.setItem('pdf-studio-color', id);
+      new Function(themeScript)();
+      expect(root.dataset.color).toBe(id);
+    }
+    delete root.dataset.color;
+    localStorage.setItem('pdf-studio-color', 'toString');
+    new Function(themeScript)();
+    expect(root.dataset.color).toBeUndefined();
   });
 
   it('mengenalkan pembuatnya dalam dua bahasa', () => {

@@ -41,6 +41,14 @@ export const id = {
     useLight: 'Gunakan tema terang',
     useDark: 'Gunakan tema gelap',
     language: 'Bahasa',
+    color: {
+      button: 'Tema',
+      title: 'Tema warna',
+      intro: 'Pilih warna PDF Studio Anda',
+      close: 'Tutup tema warna',
+      saved: 'Tersimpan otomatis di perangkat ini',
+      reset: 'Reset',
+    },
   },
   home: {
     pill: 'Tool PDF online gratis',
@@ -85,7 +93,7 @@ export const id = {
       {
         question: 'Siapa yang bisa membuka file saya?',
         answer:
-          'Hanya browser yang mengunggahnya, karena setiap pekerjaan punya kunci acak. Dashboard admin hanya menampilkan data teknis, bukan isi dokumen.',
+          'Hanya browser yang mengunggahnya, karena setiap pekerjaan punya kunci acak. Pemilik web ini pun tidak melihat isi dokumen Anda, hanya data teknis seperti ukuran file dan waktu proses.',
       },
       {
         question: 'Apakah hasil konversi ke Word akan sama persis?',
@@ -167,7 +175,7 @@ export const id = {
       },
       {
         title: 'Hanya pemegang akses yang bisa membuka',
-        body: 'Setiap pekerjaan memiliki kunci acak. Admin melihat data operasional, bukan isi dokumen.',
+        body: 'Setiap pekerjaan memiliki kunci acak. Pemilik web ini hanya melihat data teknis, bukan isi dokumen Anda.',
       },
     ],
   },

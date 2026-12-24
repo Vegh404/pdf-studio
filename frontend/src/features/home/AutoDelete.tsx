@@ -10,7 +10,7 @@ export function AutoDelete() {
   return (
     <section
       aria-labelledby="hapus-otomatis"
-      className="glass relative min-h-72 overflow-hidden rounded-3xl bg-linear-140 from-edit/20 to-convert/20 p-5 sm:p-6"
+      className="glass relative min-h-72 overflow-hidden rounded-3xl bg-linear-140 from-(--card-1)/20 to-(--card-2)/20 p-5 sm:p-6"
     >
       <h2 id="hapus-otomatis" className="flex gap-3 text-lg leading-snug font-bold">
         <Clock size={30} aria-hidden className="mt-1 shrink-0 text-brand" />

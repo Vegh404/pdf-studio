@@ -43,6 +43,14 @@ export const en: Dictionary = {
     useLight: 'Use light theme',
     useDark: 'Use dark theme',
     language: 'Language',
+    color: {
+      button: 'Theme',
+      title: 'Color theme',
+      intro: 'Personalize your PDF Studio',
+      close: 'Close color theme',
+      saved: 'Saved automatically on this device',
+      reset: 'Reset',
+    },
   },
   home: {
     pill: 'Free online PDF tools',
@@ -87,7 +95,7 @@ export const en: Dictionary = {
       {
         question: 'Who can open my files?',
         answer:
-          'Only the browser that uploaded them, because every job has a random key. The admin dashboard shows technical data, not the contents of documents.',
+          'Only the browser that uploaded them, because every job has a random key. Even the owner of this site does not see what is in your documents, only technical data such as file size and processing time.',
       },
       {
         question: 'Will a PDF converted to Word look exactly the same?',
@@ -169,7 +177,7 @@ export const en: Dictionary = {
       },
       {
         title: 'Only the key holder can open files',
-        body: 'Every job has a random key. Admins see operational data, not the contents of documents.',
+        body: 'Every job has a random key. The owner of this site only sees technical data, not the contents of your documents.',
       },
     ],
   },

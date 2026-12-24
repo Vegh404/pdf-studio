@@ -2,6 +2,7 @@ import { Heart, Menu, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { LANGUAGES, setLanguage, useLanguage, useText } from '../lib/i18n';
+import { ColorThemePicker } from './ColorThemePicker';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useOnline } from '../lib/online';
 import { useTheme } from '../lib/theme';
@@ -97,7 +98,7 @@ export function Layout() {
         className="sticky top-0 z-20 border-b border-line/70 bg-glass backdrop-blur-md"
         onKeyDown={(event) => event.key === 'Escape' && setMenuAt(null)}
       >
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="relative mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
             <img src="/icon.svg" alt="" className="size-10" />
             <span className="max-[430px]:sr-only">
@@ -127,6 +128,7 @@ export function Layout() {
           <div className="ml-auto flex items-center gap-2">
             <LanguageSwitch />
             <ThemeSwitch />
+            <ColorThemePicker />
             <button
               type="button"
               aria-label={t.layout.menu}
