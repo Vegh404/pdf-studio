@@ -3,3 +3,4 @@ var
 backend/target
 **/node_modules
 frontend/dist
+.git

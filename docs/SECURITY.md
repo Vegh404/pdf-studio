@@ -32,7 +32,7 @@ Fixed limits per visitor: 60 new jobs, 60 process requests, and 200 uploads per 
 | 5 | Medium | Anyone who knew an admin name could lock that account | 10 wrong passwords blocked the name for everyone. Attempts now count per address, with a limit of 200 per name in 5 minutes for spread-out guessing. | Fixed |
 | 6 | Medium | One visitor could fill the queue | No limit on unfinished documents. | Fixed |
 | 7 | Medium | Stalled requests were never closed | An unfinished JSON body stayed open. Now closed after 60 seconds. | Fixed |
-| 8 | Medium | Web pages had no Content-Security-Policy | A strict policy is defined in `frontend/security.ts` and tested with `vite preview`. | Production web server still has to send it |
+| 8 | Medium | Web pages had no Content-Security-Policy | A strict policy is defined in `frontend/security.ts` and tested with `vite preview`. | Fixed: the production Nginx sends the same policy |
 | 9 | Low | `chrono` and `ttf-parser` are no longer maintained | RUSTSEC-2026-0543 and RUSTSEC-2026-0192. No vulnerability is known. | Accepted, watch for replacements |
 | 10 | Low | Spread-out guessing can still lock an admin name for 5 minutes | Needs at least 20 addresses. | Accepted |
 
@@ -52,9 +52,7 @@ Fixed limits per visitor: 60 new jobs, 60 process requests, and 200 uploads per 
 
 ## Still open
 
-- **Linux:** the kernel limits compile but have not been run, because development happens on Windows.
-- **Isolation:** engines run as the same user as the worker. A separate user or container without network access limits the damage of a vulnerability in LibreOffice or PDFium.
-- **HTTPS, HSTS, and the page headers** depend on the production web server.
-- **Backups** must exclude `STORAGE_ROOT`.
+- **Isolation:** engines run in a container without internet access, root, or a writable system, but as the same user as the worker. A vulnerability in LibreOffice or PDFium could still reach the database and the documents that are stored at that moment.
+- **HTTPS and HSTS** have to be set up on each server, see [DEPLOYMENT.md](DEPLOYMENT.md#3-domain-and-https).
 - **Distributed attacks** from many addresses need protection in front of the server.
 - **Engine updates:** LibreOffice, PDFium, qpdf, and Tesseract have to be updated when security fixes appear.

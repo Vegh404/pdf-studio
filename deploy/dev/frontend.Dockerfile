@@ -1,4 +1,4 @@
-FROM node:26-bookworm-slim
+FROM node:26-trixie-slim
 WORKDIR /app
 RUN chown node:node /app
 USER node

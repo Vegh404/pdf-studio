@@ -1,0 +1,179 @@
+# Production. Use deploy/deploy.sh to install and update; see docs/DEPLOYMENT.md.
+name: pdf-studio
+
+x-app: &app
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [backend]
+  volumes:
+    - job_data:/data/jobs
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-environment: &environment
+  APP_ENV: production
+  DATABASE_URL: postgres://pdf_studio:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, letters and digits only}@postgres:5432/pdf_studio
+  DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-10}
+  STORAGE_ROOT: /data/jobs
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+  MAX_FILES_PER_JOB: ${MAX_FILES_PER_JOB:-20}
+  MAX_JOB_MB: ${MAX_JOB_MB:-200}
+  UPLOAD_TIMEOUT_SECS: ${UPLOAD_TIMEOUT_SECS:-300}
+  MAX_CONCURRENT_UPLOADS: ${MAX_CONCURRENT_UPLOADS:-8}
+  MIN_FREE_DISK_MB: ${MIN_FREE_DISK_MB:-4096}
+  REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-300}
+  UPLOAD_QUOTA_MB: ${UPLOAD_QUOTA_MB:-400}
+  MAX_ACTIVE_JOBS_PER_CLIENT: ${MAX_ACTIVE_JOBS_PER_CLIENT:-3}
+  MAX_QUEUED_JOBS: ${MAX_QUEUED_JOBS:-50}
+  RETENTION_MINUTES: ${RETENTION_MINUTES:-30}
+  UTC_OFFSET_HOURS: ${UTC_OFFSET_HOURS:-7}
+  CLEANUP_INTERVAL_SECS: ${CLEANUP_INTERVAL_SECS:-60}
+  WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+  PROCESS_TIMEOUT_SECS: ${PROCESS_TIMEOUT_SECS:-120}
+  ENGINE_MEMORY_MB: ${ENGINE_MEMORY_MB:-1024}
+  MAX_PAGES_PER_JOB: ${MAX_PAGES_PER_JOB:-2000}
+  OCR_MAX_PAGES: ${OCR_MAX_PAGES:-100}
+  OCR_TIMEOUT_SECS: ${OCR_TIMEOUT_SECS:-600}
+  OCR_PARALLEL_PAGES: ${OCR_PARALLEL_PAGES:-1}
+  LOG_FILTER: ${LOG_FILTER:-info}
+
+services:
+  postgres:
+    image: postgres:17-trixie
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_USER: pdf_studio
+      POSTGRES_DB: pdf_studio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # No published port: only the backend network can reach the database.
+    networks: [backend]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U pdf_studio -d pdf_studio"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging: *logging
+
+  api:
+    <<: *app
+    image: ghcr.io/vegh404/pdf-studio:api-${VERSION:?run deploy/deploy.sh}
+    environment:
+      <<: *environment
+      API_HOST: 0.0.0.0
+      API_PORT: 8080
+      # Requests arrive from the web container, and there from the Docker gateway.
+      TRUSTED_PROXIES: ${FRONTEND_SUBNET:-10.87.0.0/24},${BACKEND_SUBNET:-10.87.1.0/24}
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pdf-studio-api", "healthcheck"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  cleanup-worker:
+    <<: *app
+    image: ghcr.io/vegh404/pdf-studio:api-${VERSION}
+    entrypoint: ["pdf-studio-cleanup"]
+    environment: *environment
+    mem_limit: 96m
+    memswap_limit: 96m
+    cpus: 0.25
+    pids_limit: 50
+    depends_on:
+      # The API prepares the storage folder.
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pdf-studio-cleanup", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  processing-worker:
+    <<: *app
+    image: ghcr.io/vegh404/pdf-studio:worker-${VERSION}
+    environment: *environment
+    # Room for one engine at its limit (ENGINE_MEMORY_MB plus 25%) and the worker itself.
+    mem_limit: ${WORKER_MEMORY:-1400m}
+    memswap_limit: ${WORKER_MEMORY:-1400m}
+    cpus: ${WORKER_CPUS:-1.5}
+    pids_limit: 200
+    # Lets the document in progress finish.
+    stop_grace_period: 30s
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pdf-studio-worker", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Nginx with the built frontend. It has no access to the job_data volume.
+  web:
+    image: ghcr.io/vegh404/pdf-studio:web-${VERSION}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend, backend]
+    # Only this server can connect. HTTPS and the public address belong to the Nginx in front of it.
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8200}:8080"
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.5
+    pids_limit: 50
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging: *logging
+
+networks:
+  frontend:
+    ipam:
+      config:
+        - subnet: ${FRONTEND_SUBNET:-10.87.0.0/24}
+  # No way out to the internet, so a hijacked document engine cannot send anything away.
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${BACKEND_SUBNET:-10.87.1.0/24}
+
+volumes:
+  postgres_data:
+  # Documents of users. Temporary, never backed up.
+  job_data:

@@ -208,13 +208,11 @@ Processing again does not change `expires_at`.
 
 ## 10. VPS deployment
 
-Services: `nginx`, `frontend` (static build), `rust-api`, `processing-worker`, `cleanup-worker`, `postgres`.
+See [DEPLOYMENT.md](DEPLOYMENT.md). Differences from the original plan:
 
-- Only ports 80 and 443 are open. PostgreSQL and the workers are on an internal network.
-- HTTPS uses Let's Encrypt with automatic renewal.
-- The `postgres_data` volume is backed up. The `job_data` volume is separate, never backed up, and not mounted into Nginx.
-- Health checks, restart policy, log rotation, resource limits, and an update and rollback guide are provided.
-- Initial estimate: 4 vCPU, 8 GB RAM, 80 GB SSD, with 2 documents processed at a time. A load test has to confirm this.
+- The built frontend and Nginx are one service, `web`. HTTPS is handled by the Nginx on the server, so that other sites can share ports 80 and 443.
+- Images are built by GitHub Actions instead of on the server.
+- The default limits fit 2 vCPU and 4 GB of memory with one document at a time. More memory and cores allow a higher `WORKER_CONCURRENCY`.
 
 ## 11. Test strategy
 

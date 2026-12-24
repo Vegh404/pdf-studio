@@ -3,7 +3,7 @@ name: pdf-studio-dev
 
 services:
   postgres:
-    image: postgres:17-bookworm
+    image: postgres:17-trixie
     environment:
       POSTGRES_USER: pdf_studio
       POSTGRES_DB: pdf_studio

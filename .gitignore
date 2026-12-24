@@ -5,3 +5,5 @@ node_modules/
 /frontend/dist/
 /frontend/coverage/
 *.log
+/compose.override.yaml
+/web/

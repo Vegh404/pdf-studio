@@ -1,4 +1,4 @@
-FROM rust:1.100-bookworm
+FROM rust:1.100-trixie
 # qpdf, LibreOffice, PDFium, and Tesseract are used by the processing worker. The fonts match the metrics of
 # Arial, Times New Roman, Courier New, Calibri, and Cambria.
 RUN apt-get update \

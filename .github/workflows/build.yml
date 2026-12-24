@@ -1,0 +1,112 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/vegh404/pdf-studio
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+
+  # The backend tests, on the same Debian packages as the production image.
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17-trixie
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f deploy/backend.Dockerfile --target test -t test .
+      - run: docker run --rm --network host -e DATABASE_URL=postgres://postgres:test@127.0.0.1:5432/postgres test
+
+  # Installs the application the way the deployment guide describes, and publishes exactly those images.
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: [frontend, backend]
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ github.sha }}
+      BACKUP_DIR: /tmp/backups
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          docker build -f deploy/backend.Dockerfile --target api -t "$IMAGE:api-$VERSION" .
+          docker build -f deploy/backend.Dockerfile --target worker -t "$IMAGE:worker-$VERSION" .
+          docker build -f deploy/web.Dockerfile -t "$IMAGE:web-$VERSION" .
+          docker images "$IMAGE"
+      - name: Install and check
+        run: |
+          cp .env.production.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+          deploy/deploy.sh
+      - name: Containers are locked down
+        run: |
+          docker compose exec -T web sh -c '! ls /data'
+          if docker compose exec -T processing-worker curl -sS --max-time 5 https://github.com -o /dev/null; then exit 1; fi
+          test "$(docker compose exec -T processing-worker id -u)" = 10001
+          test -z "$(docker compose port postgres 5432 2>/dev/null | grep -v ':0$')"
+      - name: Update, backup, and restore
+        run: |
+          deploy/deploy.sh
+          docker compose run --rm -T api create-admin backup-check > /dev/null
+          deploy/backup.sh
+          count() { docker compose exec -T postgres psql -U pdf_studio -Atc "SELECT count(*) FROM admin_users WHERE username = 'backup-check'"; }
+          docker compose exec -T postgres psql -U pdf_studio -c 'DELETE FROM admin_users'
+          test "$(count)" = 0
+          deploy/restore.sh "$(ls -t /tmp/backups/*.dump | head -n 1)"
+          test "$(count)" = 1
+          deploy/smoke-test.sh
+      - name: Everything returns after a restart of Docker
+        run: |
+          sudo systemctl restart docker
+          deploy/smoke-test.sh
+          docker compose ps
+      - name: Memory and logs
+        if: always()
+        run: |
+          docker stats --no-stream || true
+          docker compose logs --no-color --tail 100 || true
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          for part in api worker web; do docker push --quiet "$IMAGE:$part-$VERSION"; done
+          docker logout ghcr.io

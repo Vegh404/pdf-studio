@@ -143,6 +143,8 @@ npm run build
 
 Each backend test creates its own temporary database, so development data is not touched.
 
+GitHub Actions repeats these checks on Linux with the engines of the production image, then installs the application with Docker Compose and tests it.
+
 On Windows, keep `STORAGE_ROOT` short. LibreOffice creates deeply nested files in its profile and fails when a path exceeds 260 characters.
 
 ## Docker
@@ -151,7 +153,7 @@ On Windows, keep `STORAGE_ROOT` short. LibreOffice creates deeply nested files i
 docker compose -f compose.dev.yaml up --build
 ```
 
-Set `POSTGRES_PASSWORD` in `.env` first. This Compose file **has never been run**, because the development computer has no Docker. It installs LibreOffice and Tesseract from Debian, which are older than the versions used in the tests.
+Set `POSTGRES_PASSWORD` in `.env` first. This Compose file **has never been run**, because the development computer has no Docker. For production, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Tool location
 

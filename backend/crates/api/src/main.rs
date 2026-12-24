@@ -1,9 +1,17 @@
-use std::{error::Error, net::SocketAddr, process::ExitCode};
+use std::{
+    error::Error,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    process::ExitCode,
+};
 
 use pdf_studio_api::{AppState, build_router};
 use pdf_studio_core::{
     config::Config, database, errors::AppError, repositories::admin::AdminRole, services,
     telemetry, workers,
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpStream,
 };
 
 #[tokio::main]
@@ -26,6 +34,10 @@ async fn run() -> Result<(), Box<dyn Error>> {
         Err(_) => return Err("file .env tidak dapat dibaca; periksa formatnya".into()),
     }
     let config = Config::from_env()?;
+    // Dipakai health check container.
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        return healthcheck(&config).await;
+    }
     telemetry::init(&config)?;
 
     let pool = database::create_pool(&config)?;
@@ -75,4 +87,24 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .await?;
     pool.close().await;
     Ok(())
+}
+
+/// Memanggil `/api/health/ready` pada API yang sedang berjalan, supaya container tidak perlu curl.
+async fn healthcheck(config: &Config) -> Result<(), Box<dyn Error>> {
+    let host = match config.host {
+        IpAddr::V4(host) if host.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
+        IpAddr::V6(host) if host.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
+        host => host,
+    };
+    let mut stream = TcpStream::connect((host, config.port)).await?;
+    stream
+        .write_all(b"GET /api/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n")
+        .await?;
+    let mut status = [0; 12];
+    stream.read_exact(&mut status).await?;
+    if status.ends_with(b" 200") {
+        Ok(())
+    } else {
+        Err("API belum siap".into())
+    }
 }
