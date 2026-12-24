@@ -98,7 +98,7 @@ export function FileRow({ item, jobId, source, handle, disabled, onRemove }: Pro
         {jobId && item.fileId && (
           <a
             href={downloadUrl(jobId, item.fileId)}
-            download
+            download={item.name}
             aria-label={t.common.download(item.name)}
             className={`${ICON_BUTTON} max-sm:hidden`}
           >

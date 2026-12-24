@@ -64,7 +64,7 @@ export function Results({ toolId, jobId, files, report }: Props) {
         <h2 id="hasil" className="text-lg font-bold">
           {outputs.length > 1 ? t.results.readyCount(outputs.length) : t.results.ready}
         </h2>
-        <a href={downloadUrl(jobId, main.id)} download className="button-main">
+        <a href={downloadUrl(jobId, main.id)} download={main.name} className="button-main">
           <Download size={18} aria-hidden />
           {archive ? t.results.downloadAll : t.results.download}
         </a>
@@ -102,7 +102,7 @@ export function Results({ toolId, jobId, files, report }: Props) {
             )}
             <a
               href={downloadUrl(jobId, file.id)}
-              download
+              download={file.name}
               aria-label={t.common.download(file.name)}
               className={ICON_BUTTON}
             >

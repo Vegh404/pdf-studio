@@ -74,6 +74,7 @@ jobs:
         run: |
           cp .env.production.example .env
           sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+          sed -i 's/^RETENTION_MINUTES=.*/RETENTION_MINUTES=5/' .env
           deploy/deploy.sh
       - name: Containers are locked down
         run: |
@@ -92,11 +93,27 @@ jobs:
           deploy/restore.sh "$(ls -t /tmp/backups/*.dump | head -n 1)"
           test "$(count)" = 1
           deploy/smoke-test.sh
+      - name: Upload a document that expires later
+        run: |
+          curl -fsS -D headers -o job.json -H 'Content-Type: application/json' -d '{"tool":"compress"}' http://127.0.0.1:8200/api/jobs
+          id=$(sed 's/.*"id":"\([^"]*\)".*/\1/' job.json)
+          token=$(tr -d '\r' < headers | sed -n 's/^set-cookie: pdf_job=\([^;]*\).*/\1/ip')
+          curl -fsS -o /dev/null -H "Authorization: Bearer $token" -F file=@backend/crates/worker/tests/fixtures/laporan.pdf "http://127.0.0.1:8200/api/jobs/$id/files"
+          docker compose exec -T cleanup-worker ls "/data/jobs/$id" > /dev/null
+          echo "JOB=$id" >> "$GITHUB_ENV"
+          echo "TOKEN=$token" >> "$GITHUB_ENV"
       - name: Everything returns after a restart of Docker
         run: |
           sudo systemctl restart docker
           deploy/smoke-test.sh
           docker compose ps
+      - name: The document is gone although Docker was restarted
+        run: |
+          sleep 370
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:8200/api/jobs/$JOB")
+          test "$code" = 404 || test "$code" = 410
+          docker compose exec -T cleanup-worker ls /data/jobs > folders
+          if grep "$JOB" folders; then exit 1; fi
       - name: Memory and logs
         if: always()
         run: |

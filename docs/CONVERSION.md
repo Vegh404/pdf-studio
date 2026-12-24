@@ -4,9 +4,9 @@
 
 | Engine | Used for | License | How it runs |
 |---|---|---|---|
-| LibreOffice 26.2 | DOCX, XLSX, PPTX to PDF | MPL-2.0 | Child process |
+| LibreOffice | DOCX, XLSX, PPTX to PDF | MPL-2.0 | Child process |
 | PDFium (chromium/8206) | Rendering pages; reading text, lines, and images | BSD-3-Clause and Apache-2.0 | Library loaded in a child process |
-| qpdf 12.4 | Reading, flattening rotation, and verifying PDFs | Apache-2.0 | Child process |
+| qpdf | Reading, flattening rotation, and verifying PDFs | Apache-2.0 | Child process |
 
 | Crate | Version | Used for | License |
 |---|---|---|---|
@@ -23,7 +23,7 @@ The engines are installed separately and are not part of this repository. A dist
 - Every document is opened in a child process, with arguments passed as an array and never through a shell.
 - The child gets an empty environment, a time limit, a memory limit, and a disk limit. Cancelling a job kills it. A crash in an engine fails that one job and leaves the worker running.
 - LibreOffice gets a new profile for each document, with macros, active content, and external links disabled. The profile is deleted afterwards.
-- Memory is limited by the container, not per process. There is no memory limit when the worker runs directly on Windows.
+- Memory is limited for each engine process with `ENGINE_MEMORY_MB`, and in production also for the whole container.
 - Results are opened again before they can be downloaded. PDFs are checked with qpdf, images are decoded, and every part of an Office file is read.
 
 ## What each conversion does

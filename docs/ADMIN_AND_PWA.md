@@ -16,7 +16,7 @@ The command prints a random password once. Running it again for the same name se
 - The session token is 256 random bits in the cookie `pdf_admin`: `HttpOnly`, `SameSite=Strict`, limited to `/api/admin`, and `Secure` in production. The database only stores its SHA-256 hash.
 - A session lasts 8 hours. Signing out revokes it on the server.
 - Passwords are stored as Argon2id hashes. New passwords need at least 12 characters.
-- After 10 failed attempts for one name within 5 minutes, further attempts are refused until those 5 minutes have passed. Existing and unknown names behave the same. The counter is kept in memory per API process, and somebody who keeps guessing can delay a real sign-in. A limit per IP address is planned.
+- After 10 failed attempts for one name from one address within 5 minutes, further attempts are refused until those 5 minutes have passed. For all addresses together the limit is 200 per name. Existing and unknown names behave the same. The counter is kept in memory per API process.
 
 ## What the dashboard shows
 

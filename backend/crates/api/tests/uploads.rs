@@ -61,7 +61,7 @@ async fn uploaded_file_can_be_listed_and_downloaded(pool: PgPool) {
     assert_eq!(download.headers[header::CONTENT_TYPE], PDF_MIME);
     assert_eq!(
         download.headers[header::CONTENT_DISPOSITION],
-        "attachment; filename*=UTF-8''Laporan%20%C3%A9.pdf"
+        "attachment; filename=\"Laporan _.pdf\"; filename*=UTF-8''Laporan%20%C3%A9.pdf"
     );
 
     // Token hanya tersimpan sebagai hash.

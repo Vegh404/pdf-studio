@@ -474,7 +474,8 @@ fn header_value(value: &str) -> Result<HeaderValue, AppError> {
     HeaderValue::from_str(value).map_err(|_| AppError::Internal("invalid header value".into()))
 }
 
-/// Nama asli dikodekan menurut RFC 5987, sehingga tidak dapat menyisipkan header.
+/// Nama asli dikodekan menurut RFC 5987, sehingga tidak dapat menyisipkan header. Nama ASCII di
+/// depannya untuk browser yang tidak membaca bentuk itu; tanpa itu file diberi nama ID-nya.
 fn attachment(name: &str) -> String {
     let mut encoded = String::new();
     for byte in name.bytes() {
@@ -484,7 +485,15 @@ fn attachment(name: &str) -> String {
             encoded.push_str(&format!("%{byte:02X}"));
         }
     }
-    format!("attachment; filename*=UTF-8''{encoded}")
+    let plain: String = name
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' | '%' => '_',
+            ' '..='~' => c,
+            _ => '_',
+        })
+        .collect();
+    format!("attachment; filename=\"{plain}\"; filename*=UTF-8''{encoded}")
 }
 
 /// Berakhir dengan error, bukan selesai normal, supaya klien tahu unduhannya tidak lengkap.
@@ -513,8 +522,9 @@ mod tests {
     #[test]
     fn attachment_name_cannot_inject_headers() {
         assert_eq!(
-            attachment("lap\"oran; é.pdf"),
-            "attachment; filename*=UTF-8''lap%22oran%3B%20%C3%A9.pdf"
+            attachment("lap\"or\\an;\r\n é.pdf"),
+            "attachment; filename=\"lap_or_an;__ _.pdf\"; \
+             filename*=UTF-8''lap%22or%5Can%3B%0D%0A%20%C3%A9.pdf"
         );
     }
 

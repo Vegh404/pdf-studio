@@ -201,8 +201,8 @@ Processing again does not change `expires_at`.
 - **Job token:** 256 random bits, stored as SHA-256. Browsers use a cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, and a path limited to that job. API clients can use a Bearer header.
 - **Admin:** Argon2id, server-side sessions, limited login attempts, no default account. Accounts are created with a CLI command. See [ADMIN_AND_PWA.md](ADMIN_AND_PWA.md).
 - **Uploads:** size limit while streaming, limits on file count and job total, magic bytes, OOXML structure checks, zip bomb protection, page and pixel limits. Uploads are refused when the disk is nearly full.
-- **Engine processes:** arguments as an array, empty environment, and limits on time, disk, and memory. Planned: a separate non-root user without network access.
-- **Worker container (planned):** read-only filesystem, no capabilities, and no internet access, so external links in documents cannot be fetched.
+- **Engine processes:** arguments as an array, empty environment, and limits on time, disk, and memory..
+- **Worker container:** read-only filesystem, no capabilities, and no internet access, so external links in documents cannot be fetched.
 - **Rate limits:** per IP for all requests, creating jobs, uploading, processing, and login. The original IP is only accepted from proxies in `TRUSTED_PROXIES`. See [SECURITY.md](SECURITY.md).
 - **Logs:** no document contents, file names, tokens, or passwords.
 

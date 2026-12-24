@@ -99,7 +99,7 @@ export function RecentDocuments() {
                 {done ? (
                   <a
                     href={downloadUrl(job.id, file.id)}
-                    download
+                    download={file.name}
                     aria-label={t.common.download(file.name)}
                     className="grid size-11 shrink-0 place-items-center rounded-full border border-line hover:bg-brand/10"
                   >
