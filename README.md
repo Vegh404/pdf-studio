@@ -17,3 +17,7 @@ A self-hosted web app for working with PDF and Office documents. No account is n
 - [Editor and OCR: how they work, limits, and licenses](docs/EDITOR_AND_OCR.md)
 - [Security: limits, audit findings, and open points](docs/SECURITY.md)
 - [Architecture plan](docs/ARCHITECTURE.md)
+
+## Credits
+
+Made by [hwasalty](https://www.instagram.com/hwasalty_), with help from [Claude](https://claude.com), an AI assistant by Anthropic, including debugging and checking for bugs.

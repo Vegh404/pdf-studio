@@ -777,7 +777,12 @@ async fn office_documents_cannot_reach_outside(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn cancelling_stops_libreoffice(pool: PgPool) {
     let lab = Lab::new(pool, &[]).await;
-    let (job, _) = lab.job("docx-to-pdf", &[("a.docx", DOCX)]).await;
+    // Cukup panjang supaya konversinya pasti belum selesai saat dibatalkan, juga di komputer cepat.
+    let text = "<w:p><w:r><w:t>Isi laporan yang panjang.</w:t></w:r></w:p>".repeat(100_000);
+    let document =
+        part(DOCX, "word/document.xml").replacen("<w:body>", &format!("<w:body>{text}"), 1);
+    let long = with_part(DOCX, "word/document.xml", &document);
+    let (job, _) = lab.job("docx-to-pdf", &[("a.docx", &long)]).await;
     lab.start(&job, json!({"tool": "docx-to-pdf"}))
         .await
         .unwrap();

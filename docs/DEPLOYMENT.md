@@ -104,6 +104,7 @@ If another proxy such as a CDN is added in front, Nginx has to take the visitor 
 
 ```sh
 cd /opt/pdf-studio
+git checkout main
 git pull
 deploy/deploy.sh
 ```
