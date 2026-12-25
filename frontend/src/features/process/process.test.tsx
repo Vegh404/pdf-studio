@@ -90,6 +90,11 @@ beforeEach(() => {
 describe('proses', () => {
   it('mengirim urutan gabungan sesuai daftar', async () => {
     await open('merge', ['a', 'b']);
+    // Status ditanyakan ulang setiap detik; server sungguhan tetap menjawab "queued".
+    vi.mocked(api.getJob).mockResolvedValue({
+      job: { ...JOB, status: 'queued' },
+      files: [file('a', 'input'), file('b', 'input')],
+    });
     click('Gabungkan 2 PDF');
     expect(await sent()).toEqual({ tool: 'merge', file_ids: ['a', 'b'] });
     expect(await screen.findByText(/Menunggu giliran di server/)).toBeInTheDocument();
@@ -254,7 +259,9 @@ describe('proses', () => {
 
   it('menampilkan kemajuan lalu mutu OCR apa adanya', async () => {
     await open('ocr');
-    vi.mocked(api.startProcess).mockResolvedValue({ ...JOB, status: 'processing', progress: 40 });
+    const working: api.Job = { ...JOB, status: 'processing', progress: 40 };
+    vi.mocked(api.startProcess).mockResolvedValue(working);
+    vi.mocked(api.getJob).mockResolvedValue({ job: working, files: [file('a', 'input')] });
     const report = {
       pages: 6,
       confidence: 61,
@@ -263,12 +270,12 @@ describe('proses', () => {
       kept: [],
       straightened: [],
     };
+    click('Kenali teks');
+    expect(await screen.findByText('Memproses dokumen… 40%')).toBeInTheDocument();
     vi.mocked(api.getJob).mockResolvedValue({
       job: { ...JOB, status: 'completed', report },
       files: [file('hasil', 'output')],
     });
-    click('Kenali teks');
-    expect(await screen.findByText('Memproses dokumen… 40%')).toBeInTheDocument();
     expect(await screen.findByText(/rata-rata 61%/, {}, { timeout: 3000 })).toHaveTextContent(
       'Banyak kata yang mungkin salah.',
     );

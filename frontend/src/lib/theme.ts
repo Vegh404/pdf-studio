@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'pdf-studio-theme';
 const COLOR_KEY = 'pdf-studio-color';
@@ -41,9 +41,16 @@ export function useColorTheme() {
   return { current, choose, reset: () => choose(COLOR_THEMES[0]) };
 }
 
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const isDark = () => document.documentElement.classList.contains('dark');
+
 /** Kelas awal dipasang oleh public/theme.js sebelum React berjalan. */
 export function useTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const dark = useSyncExternalStore(subscribe, isDark);
 
   const toggle = () => {
     const next = !dark;
@@ -53,7 +60,7 @@ export function useTheme() {
     } catch {
       // Penyimpanan bisa diblokir browser; tema tetap berlaku untuk sesi ini.
     }
-    setDark(next);
+    listeners.forEach((listener) => listener());
   };
 
   return { dark, toggle };

@@ -6,7 +6,7 @@ import doc from '../../assets/icons/file-doc.svg';
 import pdf from '../../assets/icons/file-pdf.svg';
 import ppt from '../../assets/icons/file-ppt.svg';
 import xls from '../../assets/icons/file-xls.svg';
-import mascot from '../../assets/hero.webp';
+import { Mascot } from './Mascot';
 import { useText } from '../../lib/i18n';
 
 const FLOATING = [
@@ -63,14 +63,7 @@ export function Hero() {
             <img src={icon} alt="" className={size} />
           </span>
         ))}
-        <img
-          src={mascot}
-          alt={t.home.mascot}
-          width={1449}
-          height={790}
-          fetchPriority="high"
-          className="block h-auto w-full"
-        />
+        <Mascot />
         <p className="absolute top-[4%] right-0 -rotate-9 text-center font-hand text-[clamp(1.15rem,2vw,1.9rem)] leading-none text-brand sm:top-[14%]">
           {t.home.note.map((line) => (
             <span key={line} className="block">
