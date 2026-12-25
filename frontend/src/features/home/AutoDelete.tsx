@@ -1,8 +1,9 @@
 import { Clock } from 'lucide-react';
 import { Link } from 'react-router';
-import chibi from '../../assets/chibi.webp';
+import { ThemedImage } from '../../components/ThemedImage';
 import { useText } from '../../lib/i18n';
 import { useRetention } from '../tools/useTools';
+import { CHIBI } from './mascots';
 
 export function AutoDelete() {
   const t = useText();
@@ -30,13 +31,12 @@ export function AutoDelete() {
       >
         {t.layout.privacyLong}
       </Link>
-      <img
-        src={chibi}
+      <ThemedImage
+        images={CHIBI}
         alt={t.home.chibi}
-        width={548}
-        height={484}
-        loading="lazy"
-        className="absolute right-0 bottom-0 h-auto w-1/2 max-w-64"
+        width={800}
+        height={710}
+        className="absolute right-0 bottom-0 w-1/2 max-w-64"
       />
     </section>
   );

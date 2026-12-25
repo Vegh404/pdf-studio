@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import themeScript from '../../public/theme.js?raw';
-import { MASCOTS } from '../features/home/mascots';
+import { HERO } from '../features/home/mascots';
 import { COLOR_THEMES } from '../lib/theme';
 import { AppRoutes } from './AppRoutes';
 
@@ -116,8 +116,8 @@ describe('kerangka aplikasi', () => {
   });
 
   it('mengganti maskot setelah gambar tema gelap siap', () => {
-    const { light, dark } = MASCOTS;
-    MASCOTS.dark = '/gelap.webp';
+    const { light, dark } = HERO;
+    HERO.dark = '/gelap.webp';
     try {
       open('/');
       const visible = () => screen.getByRole('img', { name: /Maskot PDF Studio/ });
@@ -129,7 +129,7 @@ describe('kerangka aplikasi', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Gunakan tema terang' }));
       expect(visible()).toHaveAttribute('src', light);
     } finally {
-      MASCOTS.dark = dark;
+      HERO.dark = dark;
     }
   });
 
