@@ -71,6 +71,8 @@ File content, extension, and Content-Type must agree. After expiry every job end
 | PDF to images | `{"tool":"pdf-to-image","format":"jpeg","dpi":150,"ranges":[]}`; other format: `png`. Empty `ranges` means all pages. |
 | Edit | See [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md#request) |
 | OCR | `{"tool":"ocr","languages":["ind","eng"]}` |
+| Repair | `{"tool":"repair"}` |
+| Lock, unlock | `{"tool":"lock","password":"…"}`, `{"tool":"unlock","password":"…"}` |
 
 - **Documents are only processed while `pdf-studio-worker` is running.** The API never opens document contents. The worker needs qpdf, LibreOffice, PDFium, and Tesseract, located through `QPDF_PATH`, `SOFFICE_PATH`, `PDFIUM_PATH`, `TESSERACT_PATH`, and `TESSDATA_PATH`. It refuses to start if one is missing.
 - `SOFFICE_PATH` must point to `soffice.bin`. The `soffice` launcher starts a second process that would survive a cancelled job.
@@ -78,11 +80,11 @@ File content, extension, and Content-Type must agree. After expiry every job end
 - Results are opened again and checked before they can be downloaded.
 - Processing again replaces the previous results without extending the retention period.
 - Runs that produce more than one file also offer a ZIP. The limit is 500 files per run.
-- Encrypted PDFs are refused, including those that only have owner restrictions.
+- Encrypted PDFs are refused by every tool except unlock, including those that only have owner restrictions.
 - Bookmarks and document metadata are not kept when merging, splitting, or deleting pages.
 - Compression only touches 8-bit RGB and grayscale images. If the result is not smaller, the job fails with `NOT_SMALLER`.
 
-Details and limits are described in [CONVERSION.md](CONVERSION.md) and [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md).
+Details and limits are described in [CONVERSION.md](CONVERSION.md), [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md), and [REPAIR_AND_PASSWORDS.md](REPAIR_AND_PASSWORDS.md).
 
 ## Admin dashboard
 

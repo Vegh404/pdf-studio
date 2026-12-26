@@ -16,6 +16,7 @@ pub enum ToolCategory {
     Optimize,
     Edit,
     Ocr,
+    Secure,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

@@ -284,6 +284,53 @@ describe('proses', () => {
     expect(screen.queryByText(/sudah punya teks, jadi/)).toBeNull();
   });
 
+  it('mengunci hanya dengan password yang diulang dengan benar', async () => {
+    await open('lock');
+    const fill = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const run = () => screen.getByRole('button', { name: 'Kunci PDF' });
+    expect(run()).toBeDisabled();
+    fill('Password baru', 'abc');
+    expect(screen.getByText(/Minimal 4 karakter/)).toBeInTheDocument();
+    fill('Password baru', 'kucing');
+    fill('Ulangi password', 'kucink');
+    expect(screen.getByText('Kedua password tidak sama.')).toBeInTheDocument();
+    expect(run()).toBeDisabled();
+    fill('Ulangi password', 'kucing');
+    expect(screen.getByLabelText('Password baru')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tampilkan password' }));
+    expect(screen.getByLabelText('Password baru')).toHaveAttribute('type', 'text');
+    fireEvent.click(run());
+    expect(await sent()).toEqual({ tool: 'lock', password: 'kucing' });
+  });
+
+  it('membuka kunci dan memperbaiki file yang tidak bisa dibaca browser', async () => {
+    opened.restricted = true;
+    await open('unlock');
+    fireEvent.change(screen.getByLabelText('Password PDF ini'), { target: { value: '1' } });
+    click('Buka kunci PDF');
+    expect(await sent()).toEqual({ tool: 'unlock', password: '1' });
+  });
+
+  it('melaporkan halaman yang tidak terselamatkan', async () => {
+    await open('repair');
+    vi.mocked(api.getJob).mockResolvedValue({
+      job: {
+        ...JOB,
+        status: 'completed',
+        report: { pages: 4, confidence: null, low: [], empty: [3, 4], kept: [], straightened: [] },
+      },
+      files: [file('a', 'input'), file('a-diperbaiki', 'output')],
+    });
+    click('Perbaiki PDF');
+    expect(await sent()).toEqual({ tool: 'repair' });
+    expect(
+      await screen.findByText('2 dari 4 halaman berisi.', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Halaman 3–4: kosong/)).toBeInTheDocument();
+    expect(screen.queryByText(/Keyakinan/)).toBeNull();
+  });
+
   it('memberi tahu jika layanan OCR sedang tidak aktif', async () => {
     const languages = LIMITS.ocr_languages;
     LIMITS.ocr_languages = [];

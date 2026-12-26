@@ -7,8 +7,8 @@ use crate::{
     models::{Job, JobFile},
 };
 
-/// Isi editan disimpan sebagai file di workspace, bukan di database.
-pub const EDITS_MIME: &str = "application/json";
+/// Isi editan dan password dokumen disimpan sebagai file di workspace, bukan di database.
+pub const PRIVATE_MIME: &str = "application/json";
 
 pub async fn insert(
     pool: &PgPool,
@@ -255,7 +255,20 @@ pub async fn delete_results(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<S
          RETURNING relative_path",
     )
     .bind(job_id)
-    .bind(EDITS_MIME)
+    .bind(PRIVATE_MIME)
+    .fetch_all(tx)
+    .await?)
+}
+
+/// Mengembalikan path file yang baris metadatanya dihapus.
+pub async fn delete_private(tx: &mut PgConnection, job_id: Uuid) -> Result<Vec<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "DELETE FROM job_files
+         WHERE job_id = $1 AND file_role = 'intermediate' AND mime_type = $2
+         RETURNING relative_path",
+    )
+    .bind(job_id)
+    .bind(PRIVATE_MIME)
     .fetch_all(tx)
     .await?)
 }

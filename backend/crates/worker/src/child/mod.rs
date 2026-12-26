@@ -2,6 +2,7 @@
 //!
 //! Proses anak tidak menerima konfigurasi atau akses database, dan hanya melapor lewat kode keluar.
 
+mod blank;
 mod docx;
 mod edit;
 mod extract;
@@ -12,6 +13,7 @@ mod ooxml;
 mod pictures;
 mod pptx;
 mod render;
+mod salvage;
 mod stamp;
 mod xlsx;
 
@@ -68,6 +70,8 @@ pub const RENDER_PAGES: &str = "render-pages";
 pub const IMAGES_TO_PDF: &str = "images-to-pdf";
 pub const PDF_TO_OFFICE: &str = "pdf-to-office";
 pub const EDIT_PAGES: &str = "edit-pages";
+pub const SALVAGE: &str = "salvage";
+pub const BLANK_PAGES: &str = "blank-pages";
 pub const OCR_PAGE: &str = "ocr-page";
 pub const OCR_MERGE: &str = "ocr-merge";
 
@@ -82,6 +86,8 @@ pub fn dispatch(args: &[OsString]) -> Option<ExitCode> {
         IMAGES_TO_PDF => pictures::run(rest),
         PDF_TO_OFFICE => to_office(rest),
         EDIT_PAGES => edit::run(rest),
+        SALVAGE => salvage::run(rest),
+        BLANK_PAGES => blank::run(rest),
         OCR_PAGE => ocr::prepare(rest),
         OCR_MERGE => ocr::merge(rest),
         _ => return None,

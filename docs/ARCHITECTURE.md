@@ -120,7 +120,7 @@ ImageMagick is replaced by the `image` crate and PDFium, which reduces the numbe
 - `job_tasks (created_at)`, partial for `queued`, and `(lease_until)`, partial for `running`.
 - `job_files (job_id, file_role)` and `processing_events (job_id, created_at)`.
 
-Editor content is written to the job workspace, not to the database. PDF passwords, once supported, will be handled the same way, and the password file will be deleted as soon as the task finishes.
+Editor content is written to the job workspace, not to the database. PDF passwords are handled the same way, and the password file is deleted as soon as the task finishes.
 
 ## 7. API
 

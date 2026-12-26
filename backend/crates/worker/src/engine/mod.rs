@@ -6,6 +6,7 @@ mod guard;
 pub mod images;
 mod office;
 pub mod qpdf;
+mod repair;
 
 pub use convert::OfficeKind;
 pub use edit::{Geometry, Prepared, Recognized};

@@ -1,6 +1,6 @@
 //! Pilihan proses yang dikirim pengguna. Aturan yang butuh jumlah halaman diperiksa worker.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, fmt};
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -11,9 +11,42 @@ use crate::errors::AppError;
 
 /// Batas jumlah file hasil dari satu proses.
 pub const MAX_OUTPUT_FILES: u32 = 500;
+const MIN_NEW_PASSWORD: usize = 4;
 const MAX_OCR_LANGUAGES: usize = 3;
 const MIN_DPI: u16 = 72;
 const MAX_DPI: u16 = 300;
+
+/// Password dokumen. Tidak pernah tampil di log, dan tidak disimpan di database.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(transparent)]
+pub struct Password(String);
+
+impl Password {
+    /// Batas panjang di standar PDF, dalam byte.
+    const MAX_BYTES: usize = 127;
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    fn validate(&self, min_chars: usize) -> Result<(), AppError> {
+        let valid = self.0.chars().count() >= min_chars
+            && self.0.len() <= Self::MAX_BYTES
+            // Baris baru akan memulai argumen lain untuk qpdf.
+            && !self.0.chars().any(char::is_control);
+        if valid {
+            Ok(())
+        } else {
+            Err(AppError::InvalidDocumentPassword)
+        }
+    }
+}
+
+impl fmt::Debug for Password {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[REDACTED]")
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
@@ -69,6 +102,14 @@ pub enum ProcessOptions {
     Ocr {
         /// Kode bahasa Tesseract yang terpasang, misalnya `ind` dan `eng`.
         languages: Vec<String>,
+    },
+    Repair {},
+    Lock {
+        /// 4 karakter sampai 127 byte.
+        password: Password,
+    },
+    Unlock {
+        password: Password,
     },
 }
 
@@ -171,6 +212,9 @@ impl ProcessOptions {
             Self::PdfToImage { .. } => "pdf-to-image",
             Self::Edit { .. } => "edit",
             Self::Ocr { .. } => "ocr",
+            Self::Repair {} => "repair",
+            Self::Lock { .. } => "lock",
+            Self::Unlock { .. } => "unlock",
         }
     }
 
@@ -180,6 +224,29 @@ impl ProcessOptions {
             Self::Merge { file_ids } | Self::ImageToPdf { file_ids, .. } => Some(file_ids),
             _ => None,
         }
+    }
+
+    /// Bagian yang tidak boleh masuk database, dan opsi tanpa bagian itu.
+    pub fn split_private(&self) -> Result<(Option<Vec<u8>>, Self), serde_json::Error> {
+        Ok(match self {
+            Self::Edit { pages } => (
+                Some(serde_json::to_vec(pages)?),
+                Self::Edit { pages: Vec::new() },
+            ),
+            Self::Lock { password } => (
+                Some(serde_json::to_vec(password)?),
+                Self::Lock {
+                    password: Password::default(),
+                },
+            ),
+            Self::Unlock { password } => (
+                Some(serde_json::to_vec(password)?),
+                Self::Unlock {
+                    password: Password::default(),
+                },
+            ),
+            other => (None, other.clone()),
+        })
     }
 
     /// Pemeriksaan yang tidak membutuhkan isi dokumen.
@@ -244,7 +311,10 @@ impl ProcessOptions {
                     return Err(AppError::InvalidOptions("Pilih satu sampai tiga bahasa."));
                 }
             }
+            Self::Lock { password } => password.validate(MIN_NEW_PASSWORD)?,
+            Self::Unlock { password } => password.validate(1)?,
             Self::Merge { .. }
+            | Self::Repair {}
             | Self::Compress { .. }
             | Self::DocxToPdf {}
             | Self::XlsxToPdf {}
@@ -421,6 +491,13 @@ mod tests {
             ProcessOptions::Ocr {
                 languages: vec!["ind".into()],
             },
+            ProcessOptions::Repair {},
+            ProcessOptions::Lock {
+                password: Password("rahasia".into()),
+            },
+            ProcessOptions::Unlock {
+                password: Password("rahasia".into()),
+            },
         ] {
             let stored = serde_json::to_value(&options).unwrap();
             assert_eq!(stored["tool"], options.tool_id());
@@ -430,6 +507,23 @@ mod tests {
                 options
             );
         }
+    }
+
+    #[test]
+    fn passwords_are_checked_and_never_shown() {
+        let lock = |password: &str| check(json!({"tool": "lock", "password": password}));
+        assert_eq!(lock("kucing hitam ñ"), Ok(()));
+        for bad in ["abc", "baris\n--decrypt", &"a".repeat(128)] {
+            assert_eq!(lock(bad), Err("INVALID_DOCUMENT_PASSWORD"));
+        }
+        assert_eq!(check(json!({"tool": "unlock", "password": "1"})), Ok(()));
+        let options = ProcessOptions::Lock {
+            password: Password("rahasia".into()),
+        };
+        let (private, public) = options.split_private().unwrap();
+        assert_eq!(private.unwrap(), b"\"rahasia\"");
+        assert!(!serde_json::to_string(&public).unwrap().contains("rahasia"));
+        assert!(!format!("{options:?}").contains("rahasia"));
     }
 
     #[test]

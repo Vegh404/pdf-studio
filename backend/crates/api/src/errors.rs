@@ -60,6 +60,10 @@ impl IntoResponse for ApiError {
             AppError::InvalidOptions(_)
             | AppError::NotEnoughFiles { .. }
             | AppError::PasswordProtected
+            | AppError::NotEncrypted
+            | AppError::WrongDocumentPassword
+            | AppError::InvalidDocumentPassword
+            | AppError::BeyondRepair
             | AppError::TooManyPages { .. }
             | AppError::PageOutOfRange { .. }
             | AppError::TooManyOutputs { .. }

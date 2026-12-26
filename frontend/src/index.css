@@ -18,6 +18,7 @@
   --optimize: #0a6f7d;
   --edit: #7a2be8;
   --ocr: #c01b6a;
+  --secure: #8f4a06;
   --danger: #a6182f;
   --warn: #f58207;
   /* Alas halaman: pemandangan yang ditutup selapis warna supaya teks tetap terbaca. */
@@ -48,6 +49,7 @@
   --optimize: #5fd3e0;
   --edit: #cda6ff;
   --ocr: #ff94c8;
+  --secure: #ffc48a;
   --danger: #ff8f9d;
   --warn: #ffb45c;
   --veil: rgb(14 10 45 / 0.8);
@@ -147,6 +149,7 @@
   --color-optimize: var(--optimize);
   --color-edit: var(--edit);
   --color-ocr: var(--ocr);
+  --color-secure: var(--secure);
   --color-danger: var(--danger);
   --color-warn: var(--warn);
   --color-glass: var(--glass);

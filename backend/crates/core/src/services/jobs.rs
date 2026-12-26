@@ -245,17 +245,17 @@ pub async fn start(
         return Err(AppError::Busy);
     }
     let replaced = repo::delete_results(&mut tx, job_id).await?;
-    let edits = match options {
-        ProcessOptions::Edit { pages } => {
-            Some(store_edits(&mut tx, storage, config, job_id, pages).await?)
-        }
-        _ => None,
+    if let ProcessOptions::Edit { pages } = options {
+        check_images(&mut tx, job_id, pages).await?;
+    }
+    let (private, public) = options
+        .split_private()
+        .map_err(|_| AppError::Internal("options cannot be stored".into()))?;
+    let private = match private {
+        Some(content) => Some(store_private(&mut tx, storage, config, job_id, &content).await?),
+        None => None,
     };
-    let public = match options {
-        ProcessOptions::Edit { .. } => &ProcessOptions::Edit { pages: Vec::new() },
-        other => other,
-    };
-    let stored = serde_json::to_value(public)
+    let stored = serde_json::to_value(&public)
         .map_err(|_| AppError::Internal("options cannot be stored".into()))?;
     tasks::enqueue(&mut tx, job_id, "process", &stored, language).await?;
     let details = json!({ "input_files": inputs.len() });
@@ -269,8 +269,8 @@ pub async fn start(
     .await?;
     let job = repo::lock(&mut tx, job_id).await?;
     tx.commit().await?;
-    if let Some(edits) = edits {
-        edits.keep();
+    if let Some(private) = private {
+        private.keep();
     }
     for path in replaced {
         if let Err(error) = storage.remove(job_id, &path).await {
@@ -280,39 +280,46 @@ pub async fn start(
     Ok(job)
 }
 
-/// Teks yang diketik pengguna ditulis ke workspace, supaya tidak pernah masuk database dan
-/// terhapus bersama file lainnya.
-async fn store_edits(
+async fn check_images(
     tx: &mut PgConnection,
-    storage: &JobStorage,
-    config: &Config,
     job_id: Uuid,
     pages: &[PageEdit],
-) -> Result<StoredFile, AppError> {
+) -> Result<(), AppError> {
     let images: HashSet<Uuid> = repo::materials(tx, job_id)
         .await?
         .into_iter()
         .map(|file| file.id)
         .collect();
-    if !image_ids(pages).is_subset(&images) {
-        return Err(AppError::InvalidOptions("Ada gambar yang belum diunggah."));
+    if image_ids(pages).is_subset(&images) {
+        Ok(())
+    } else {
+        Err(AppError::InvalidOptions("Ada gambar yang belum diunggah."))
     }
-    let content = serde_json::to_vec(pages)
-        .map_err(|_| AppError::Internal("edits cannot be stored".into()))?;
+}
+
+/// Isi editan dan password dokumen disimpan sebagai file di workspace, jadi ikut terhapus bersama
+/// dokumennya dan tidak masuk backup database.
+async fn store_private(
+    tx: &mut PgConnection,
+    storage: &JobStorage,
+    config: &Config,
+    job_id: Uuid,
+    content: &[u8],
+) -> Result<StoredFile, AppError> {
     let mut file = storage
         .begin_upload(job_id, config.max_upload_bytes)
         .await?;
-    file.write(&content).await?;
+    file.write(content).await?;
     let stored = storage.accept_upload(job_id, file.finish().await?).await?;
     repo::insert_input(
         tx,
         job_id,
         repo::NewInput {
             role: repo::Role::Intermediate,
-            original_name: "edits.json",
+            original_name: "options.json",
             internal_name: &stored.internal_name,
             relative_path: &stored.relative_path,
-            mime_type: repo::EDITS_MIME,
+            mime_type: repo::PRIVATE_MIME,
             size_bytes: content.len() as i64,
         },
     )

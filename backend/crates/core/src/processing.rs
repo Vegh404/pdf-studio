@@ -8,7 +8,7 @@ use crate::{
     language::Text,
     models::{
         Tool,
-        ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize},
+        ToolCategory::{self, Convert, Edit, Ocr, Optimize, Organize, Secure},
         ToolStatus::{self, Available},
     },
 };
@@ -203,6 +203,42 @@ pub static TOOLS: &[Tool] = &[
         ),
         Ocr,
         &[Pdf, Jpeg, Png],
+        false,
+        Available,
+    ),
+    tool(
+        "repair",
+        text("Perbaiki PDF", "Repair PDF"),
+        text(
+            "Selamatkan isi PDF yang rusak atau terpotong.",
+            "Recover what is left of a damaged or cut-off PDF.",
+        ),
+        Optimize,
+        &[Pdf],
+        false,
+        Available,
+    ),
+    tool(
+        "lock",
+        text("Kunci PDF", "Lock PDF"),
+        text(
+            "Pasang password supaya tidak semua orang bisa membuka.",
+            "Add a password so that not everyone can open it.",
+        ),
+        Secure,
+        &[Pdf],
+        false,
+        Available,
+    ),
+    tool(
+        "unlock",
+        text("Buka Kunci PDF", "Unlock PDF"),
+        text(
+            "Hapus password dari PDF, asal Anda tahu password-nya.",
+            "Remove the password from a PDF if you know it.",
+        ),
+        Secure,
+        &[Pdf],
         false,
         Available,
     ),

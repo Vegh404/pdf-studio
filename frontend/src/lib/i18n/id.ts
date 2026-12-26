@@ -195,6 +195,9 @@ export const id = {
       compress: 'Kompres PDF',
       edit: 'Edit PDF',
       ocr: 'OCR',
+      repair: 'Perbaiki PDF',
+      lock: 'Kunci PDF',
+      unlock: 'Buka Kunci PDF',
       'docx-to-pdf': 'Word ke PDF',
       'xlsx-to-pdf': 'Excel ke PDF',
       'pptx-to-pdf': 'PowerPoint ke PDF',
@@ -316,7 +319,12 @@ export const id = {
       password: {
         question: 'Kalau PDF-nya dikunci password?',
         answer: () =>
-          'Yah, PDF yang dikunci password belum bisa diproses di sini. Tool buat masang atau buka password juga belum ada. Buka dulu kuncinya pakai aplikasi lain, terus unggah lagi ya.',
+          'Buka dulu kuncinya di Buka Kunci PDF, asal kamu tahu password-nya. Habis itu bisa dipakai di tool lain. Mau masang password? Pakai Kunci PDF. Tapi kalau password-nya lupa, aku nggak bisa bantu buka ya.',
+      },
+      repair: {
+        question: 'PDF-ku rusak, bisa dibenerin?',
+        answer: () =>
+          'Coba Perbaiki PDF! Isi yang masih ada di filenya bakal disusun ulang. Tapi yang udah hilang, misalnya karena unduhannya putus di tengah, nggak bisa dibalikin.',
       },
       failed: {
         question: 'Kok file aku gagal diproses?',
@@ -370,6 +378,18 @@ export const id = {
         title: 'Hanya pemegang akses yang bisa membuka',
         body: 'Setiap pekerjaan memiliki kunci acak. Pemilik web ini hanya melihat data teknis, bukan isi dokumen Anda.',
       },
+      {
+        title: 'Password PDF hanya dipakai sebentar',
+        body: 'Password yang Anda ketik hanya dipakai untuk mengunci atau membuka dokumen itu. Selama proses, password berada di folder sementara dokumen, lalu dihapus begitu prosesnya selesai. Password tidak masuk database, catatan server, atau cadangan data.',
+      },
+      {
+        title: 'Password yang lupa tidak bisa dipulihkan',
+        body: 'Kami tidak punya salinannya dan tidak bisa membuka dokumen Anda tanpa password itu. Catat di tempat yang aman dan simpan file aslinya.',
+      },
+      {
+        title: 'Buka kunci hanya untuk dokumen yang menjadi hak Anda',
+        body: 'Gunakan tool ini untuk dokumen milik sendiri atau yang Anda diizinkan membukanya. Tool ini meminta password yang benar dan tidak menebak atau membobolnya.',
+      },
     ],
     assistant: {
       title: 'Obrolan dengan Lavi dibantu AI',
@@ -395,6 +415,7 @@ export const id = {
       optimize: 'Optimasi',
       edit: 'Edit',
       ocr: 'OCR',
+      secure: 'Keamanan',
     },
     loadFailed: 'Daftar tool gagal dimuat',
     loading: 'Memuat…',
@@ -453,7 +474,7 @@ export const id = {
     zoomIn: 'Perbesar',
     fit: 'Paskan ke layar',
     pageFailed: 'Halaman ini gagal ditampilkan',
-    locked: 'PDF ini terkunci password. Buka kuncinya dulu, lalu unggah lagi.',
+    locked: 'PDF ini terkunci password. Pakai tool Buka Kunci PDF dulu, lalu unggah hasilnya.',
     broken: 'Pratinjau tidak bisa dibuka. File mungkin rusak.',
     offline: 'Pratinjau tidak bisa dimuat. Periksa koneksi Anda.',
   },
@@ -758,6 +779,43 @@ export const id = {
     kept: (pages: string) => `Halaman ${pages}: sudah punya teks, jadi tidak diubah.`,
     straightened: (pages: string) => `Halaman ${pages}: miring, diluruskan sebelum dibaca.`,
   },
+  repair: {
+    ready: 'Siap diperbaiki',
+    notes: [
+      'Yang bisa diselamatkan hanya isi yang masih ada di file. Bagian yang hilang tidak bisa dikembalikan.',
+      'Bookmark dan isian formulir bisa ikut hilang jika kerusakannya parah.',
+      'File asli Anda tidak diubah. Hasilnya menjadi file baru.',
+    ],
+    run: 'Perbaiki PDF',
+    saved: (good: number, pages: number) => `${good} dari ${pages} halaman berisi.`,
+    empty: (pages: string) =>
+      `Halaman ${pages}: kosong. Isinya mungkin sudah hilang, atau memang kosong sejak awal.`,
+    check:
+      'Periksa lagi nama, angka, dan tanggal sebelum dipakai. Kerusakan pada font bisa membuat huruf atau angka berubah, dan sebagian isi halaman bisa hilang.',
+  },
+  password: {
+    new: 'Password baru',
+    repeat: 'Ulangi password',
+    current: 'Password PDF ini',
+    show: 'Tampilkan password',
+    tooShort: (min: number) => `Minimal ${min} karakter. Lebih panjang lebih aman.`,
+    tooLong: 'Password terlalu panjang.',
+    mismatch: 'Kedua password tidak sama.',
+    lockNotes: [
+      'Password yang lupa tidak bisa dipulihkan, juga oleh kami. Catat dulu dan simpan file aslinya.',
+      'Dokumen dikunci dengan AES-256. Aplikasi PDF yang sangat lama mungkin tidak bisa membukanya.',
+      'Password dihapus dari server begitu proses selesai.',
+    ],
+    lock: 'Kunci PDF',
+    unlockNotes: [
+      'Hanya untuk dokumen milik Anda atau yang Anda diizinkan membukanya.',
+      'Password harus benar. Tool ini tidak bisa menebak atau membobol password.',
+      'Password dihapus dari server begitu proses selesai.',
+    ],
+    unlock: 'Buka kunci PDF',
+    locked:
+      'PDF ini sekarang terkunci. Coba buka dengan password Anda sebelum menghapus file aslinya.',
+  },
   results: {
     ready: 'File siap diunduh',
     readyCount: (count: number) => `${count} file siap diunduh`,
@@ -799,7 +857,13 @@ export const id = {
       INVALID_OPTIONS: () => 'Pilihan ini tidak bisa diproses. Periksa lagi isiannya.',
       NOT_ENOUGH_FILES: (p: ErrorParams) => `Unggah minimal ${p.limit} file dulu.`,
       PASSWORD_PROTECTED: () =>
-        'File ini terkunci password atau dibatasi pemiliknya. Buka kuncinya dulu, lalu unggah lagi.',
+        'File ini terkunci password atau dibatasi pemiliknya. Untuk PDF, pakai tool Buka Kunci PDF dulu, lalu unggah hasilnya.',
+      NOT_ENCRYPTED: () => 'PDF ini tidak dikunci, jadi bisa langsung dipakai.',
+      WRONG_DOCUMENT_PASSWORD: () => 'Password-nya salah. Periksa lagi lalu coba ulang.',
+      INVALID_DOCUMENT_PASSWORD: () =>
+        'Password harus minimal 4 karakter dan tidak terlalu panjang.',
+      BEYOND_REPAIR: () =>
+        'Isi PDF ini tidak bisa diselamatkan. Coba unduh ulang atau minta salinan baru dari pengirimnya.',
       TOO_MANY_PAGES: (p: ErrorParams) =>
         `Jumlah halaman melebihi batas ${p.limit} halaman per proses.`,
       PAGE_OUT_OF_RANGE: (p: ErrorParams) =>

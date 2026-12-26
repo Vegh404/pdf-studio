@@ -16,6 +16,8 @@ import {
   PdfToWord,
 } from './OfficeOptions';
 import { OrganizeOptions } from './OrganizeOptions';
+import { LockOptions, UnlockOptions } from './PasswordOptions';
+import { RepairOptions } from './RepairOptions';
 import { RunButton } from './RunButton';
 import { Working } from './Working';
 import { SplitOptions } from './SplitOptions';
@@ -39,6 +41,7 @@ const FORMS: Record<string, ComponentType<OptionsProps>> = {
   'pdf-to-pptx': PdfToPowerPoint,
   'pdf-to-image': PdfToImages,
   edit: EditOptions,
+  lock: LockOptions,
 };
 
 interface Props {
@@ -140,6 +143,10 @@ export function ProcessPanel(props: Props) {
         <OfficeToPdf toolId={toolId} disabled={busy} onRun={onRun} />
       ) : toolId === 'ocr' ? (
         <OcrOptions limits={limits} disabled={busy} onRun={onRun} />
+      ) : toolId === 'repair' ? (
+        <RepairOptions disabled={busy} onRun={onRun} />
+      ) : toolId === 'unlock' ? (
+        <UnlockOptions disabled={busy} onRun={onRun} />
       ) : (
         <SingleFile
           key={first.key}

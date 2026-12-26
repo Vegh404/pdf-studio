@@ -22,8 +22,12 @@ const TOPICS: [TopicId, RegExp][] = [
     'maker',
     /(yang|yg) (buat|bikin|membuat)|pembuat|pengembang|hwasalty|kontak|hubungi|lapor|who (made|built|created)|creator|developer|contact|report a/,
   ],
-  ['password', /password|sandi|terkunci|(buka|pasang|kasih) kunci|unlock|locked|protect|encrypt/],
-  ['failed', /gagal|error|eror|rusak|corrupt|fail|broken|not working|doesn t work|macet|stuck/],
+  [
+    'password',
+    /password|sandi|(ter|di)kunci|(buka|pasang|kasih|kunci|ngunci).*(kunci|pdf)|unlock|locked|protect|encrypt/,
+  ],
+  ['repair', /perbaik|benerin|betulin|rusak|corrupt|repair|damaged|broken|\bfix\b/],
+  ['failed', /gagal|error|eror|fail|not working|doesn t work|macet|stuck/],
   [
     'edit',
     /(tambah|sisip|taruh|pasang|kasih|beri|add|insert|put|place).*(gambar|foto|logo|teks|tulisan|text|image|picture|tanda tangan|ttd|sign|watermark|nomor|number)/,
@@ -113,9 +117,17 @@ export const isShort = (question: string) => question.trim().split(/\s+/).length
 const MAX_LINKS = 3;
 /** Tool yang namanya disebut dalam jawaban AI, urut sesuai jawabannya. */
 export function mentionedLinks(answer: string, names: Dictionary['chat']['links']): LinkId[] {
+  let rest = answer;
   return (Object.keys(names) as LinkId[])
     .filter((id) => !NOT_TOOLS.has(id))
-    .map((id) => ({ id, at: answer.search(new RegExp(`\\b${names[id]}\\b`, 'i')) }))
+    .sort((a, b) => names[b].length - names[a].length)
+    .map((id) => {
+      const name = new RegExp(`\\b${names[id]}\\b`, 'gi');
+      const at = rest.search(name);
+      // "Buka Kunci PDF" tidak boleh terbaca juga sebagai "Kunci PDF".
+      rest = rest.replace(name, (found) => '\0'.repeat(found.length));
+      return { id, at };
+    })
     .filter(({ at }) => at >= 0)
     .sort((a, b) => a.at - b.at)
     .slice(0, MAX_LINKS)
@@ -138,6 +150,8 @@ export const TOPIC_LINKS: Partial<Record<TopicId, LinkId[]>> = {
   compress: ['compress'],
   edit: ['edit'],
   ocr: ['ocr'],
+  password: ['unlock', 'lock'],
+  repair: ['repair'],
   privacy: ['privacy'],
   retention: ['privacy'],
   maker: ['about'],
@@ -161,6 +175,8 @@ export const SUGGESTED: TopicId[] = [
   'edit',
   'ocr',
   'free',
+  'password',
+  'repair',
   'failed',
   'quality',
   'mobile',

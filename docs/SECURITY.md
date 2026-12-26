@@ -46,6 +46,7 @@ Fixed limits per visitor: 60 new jobs, 60 process requests, and 200 uploads per 
 - **Files:** names from users are never used as paths. Links that leave the job folder are refused, and cleanup does not follow them. Files are outside the web root.
 - **Uploads:** size, count, total, extension, MIME type, and content are checked while or right after receiving.
 - **Commands:** engines receive an argument list without a shell and an empty environment.
+- **PDF passwords:** kept in the job folder only while the document is processed, and deleted when the task ends, successful or not. They are passed to qpdf through an argument file, so they do not show up in the process list. They are not stored in the database, logs, or backups.
 - **Office documents:** macros are disabled. Linked images on the web or on the server's disk are not loaded.
 - **Sessions:** Argon2id passwords, `HttpOnly` and `SameSite=Strict` cookies, `Secure` in production, and an exact CORS list.
 - **Errors and logs:** responses contain a code and a request ID. The logs of the abuse and load tests contained no addresses, tokens, or file names.

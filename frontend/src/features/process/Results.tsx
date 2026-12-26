@@ -6,6 +6,7 @@ import { ImageViewer } from '../pdf/ImageViewer';
 import { PdfViewer } from '../pdf/PdfViewer';
 import { formatSize, isImage, isPdf } from '../upload/files';
 import { OcrQuality } from './OcrQuality';
+import { RepairReport } from './RepairReport';
 
 interface Props {
   toolId: string;
@@ -72,7 +73,13 @@ export function Results({ toolId, jobId, files, report }: Props) {
       {toolId === 'compress' && input && (
         <Savings before={input.size_bytes} after={first.size_bytes} />
       )}
-      {report && <OcrQuality report={report} />}
+      {report &&
+        (toolId === 'repair' ? <RepairReport report={report} /> : <OcrQuality report={report} />)}
+      {toolId === 'lock' && (
+        <p className="border-b border-line px-5 py-3 text-sm leading-relaxed text-muted">
+          {t.password.locked}
+        </p>
+      )}
       {rebuilt && (
         <p className="border-b border-line px-5 py-3 text-sm leading-relaxed text-muted">
           {t.results.rebuilt(rebuilt)}
@@ -90,7 +97,8 @@ export function Results({ toolId, jobId, files, report }: Props) {
                 {file.page_count !== null && ` · ${t.common.pages(file.page_count)}`}
               </p>
             </div>
-            {(isPdf(file.name) || isImage(file.name)) && (
+            {/* Hasil yang dikunci tidak bisa dibuka pratinjau tanpa password. */}
+            {toolId !== 'lock' && (isPdf(file.name) || isImage(file.name)) && (
               <button
                 type="button"
                 onClick={() => setOpened(file)}

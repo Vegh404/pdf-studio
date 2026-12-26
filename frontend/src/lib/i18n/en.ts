@@ -182,6 +182,9 @@ export const en: Dictionary = {
       compress: 'Compress PDF',
       edit: 'Edit PDF',
       ocr: 'OCR',
+      repair: 'Repair PDF',
+      lock: 'Lock PDF',
+      unlock: 'Unlock PDF',
       'docx-to-pdf': 'Word to PDF',
       'xlsx-to-pdf': 'Excel to PDF',
       'pptx-to-pdf': 'PowerPoint to PDF',
@@ -298,7 +301,12 @@ export const en: Dictionary = {
       password: {
         question: 'What about password-protected PDFs?',
         answer: () =>
-          'PDFs locked with a password cannot be processed here, and PDF Studio has no tool to add or remove passwords yet. Unlock the file with another app first, then upload it again.',
+          'If you know the password, remove it with Unlock PDF first. The result works in every other tool. To add a password, use Lock PDF. A forgotten password cannot be recovered here.',
+      },
+      repair: {
+        question: 'Can you repair a damaged PDF?',
+        answer: () =>
+          'Try Repair PDF. It rebuilds the file from whatever is still inside. Parts that are gone, for example after an interrupted download, cannot be restored.',
       },
       failed: {
         question: 'Why did my file fail?',
@@ -352,6 +360,18 @@ export const en: Dictionary = {
         title: 'Only the key holder can open files',
         body: 'Every job has a random key. The owner of this site only sees technical data, not the contents of your documents.',
       },
+      {
+        title: 'PDF passwords are only used briefly',
+        body: 'The password you type is only used to lock or unlock that document. During processing it stays in the temporary folder of the document, and it is deleted as soon as processing ends. It never enters the database, the server logs, or the backups.',
+      },
+      {
+        title: 'Forgotten passwords cannot be recovered',
+        body: 'We have no copy and cannot open your document without the password. Write it down somewhere safe and keep the original file.',
+      },
+      {
+        title: 'Only unlock documents you have the right to open',
+        body: 'Use this tool for your own documents or ones you are allowed to open. It asks for the correct password and does not guess or crack it.',
+      },
     ],
     assistant: {
       title: 'Chats with Lavi use AI',
@@ -377,6 +397,7 @@ export const en: Dictionary = {
       optimize: 'Optimize',
       edit: 'Edit',
       ocr: 'OCR',
+      secure: 'Security',
     },
     loadFailed: 'The tool list could not be loaded',
     loading: 'Loading…',
@@ -434,7 +455,8 @@ export const en: Dictionary = {
     zoomIn: 'Zoom in',
     fit: 'Fit to screen',
     pageFailed: 'This page could not be displayed',
-    locked: 'This PDF is password protected. Unlock it first, then upload it again.',
+    locked:
+      'This PDF is password protected. Use the Unlock PDF tool first, then upload the result.',
     broken: 'The preview could not be opened. The file may be damaged.',
     offline: 'The preview could not be loaded. Check your connection.',
   },
@@ -739,6 +761,43 @@ export const en: Dictionary = {
     kept: (pages) => `Page ${pages}: already had text, so it was not changed.`,
     straightened: (pages) => `Page ${pages}: tilted, straightened before reading.`,
   },
+  repair: {
+    ready: 'Ready to repair',
+    notes: [
+      'Only content that is still in the file can be recovered. Missing parts cannot be restored.',
+      'Bookmarks and form entries may be lost when the damage is severe.',
+      'Your original file is not changed. The result is a new file.',
+    ],
+    run: 'Repair PDF',
+    saved: (good, pages) => `${good} of ${count(pages, 'page')} with content.`,
+    empty: (pages) =>
+      `Page ${pages}: blank. The content may be lost, or the page was blank to begin with.`,
+    check:
+      'Check names, numbers, and dates before you use it. Damaged fonts can change letters or numbers, and parts of a page can be missing.',
+  },
+  password: {
+    new: 'New password',
+    repeat: 'Repeat the password',
+    current: 'Password of this PDF',
+    show: 'Show password',
+    tooShort: (min) => `At least ${min} characters. Longer is safer.`,
+    tooLong: 'This password is too long.',
+    mismatch: 'The passwords do not match.',
+    lockNotes: [
+      'A forgotten password cannot be recovered, not even by us. Write it down and keep the original file.',
+      'The document is locked with AES-256. Very old PDF apps may not be able to open it.',
+      'The password is deleted from the server as soon as processing ends.',
+    ],
+    lock: 'Lock PDF',
+    unlockNotes: [
+      'Only for your own documents or ones you are allowed to open.',
+      'The password must be correct. This tool cannot guess or crack passwords.',
+      'The password is deleted from the server as soon as processing ends.',
+    ],
+    unlock: 'Unlock PDF',
+    locked:
+      'This PDF is now locked. Try opening it with your password before you delete the original.',
+  },
   results: {
     ready: 'Your file is ready',
     readyCount: (files) => `${count(files, 'file')} ready to download`,
@@ -780,7 +839,13 @@ export const en: Dictionary = {
       INVALID_OPTIONS: () => 'These options cannot be processed. Check what you entered.',
       NOT_ENOUGH_FILES: (p) => `Upload at least ${count(p.limit, 'file')} first.`,
       PASSWORD_PROTECTED: () =>
-        'This file is password protected or restricted by its owner. Unlock it first, then upload it again.',
+        'This file is password protected or restricted by its owner. For a PDF, use the Unlock PDF tool first, then upload the result.',
+      NOT_ENCRYPTED: () => 'This PDF is not locked, so you can use it right away.',
+      WRONG_DOCUMENT_PASSWORD: () => 'The password is wrong. Check it and try again.',
+      INVALID_DOCUMENT_PASSWORD: () =>
+        'The password needs at least 4 characters and must not be too long.',
+      BEYOND_REPAIR: () =>
+        'Nothing in this PDF could be recovered. Download it again or ask the sender for a new copy.',
       TOO_MANY_PAGES: (p) => `The document is over the limit of ${count(p.limit, 'page')} per job.`,
       PAGE_OUT_OF_RANGE: (p) =>
         `This document only has ${count(p.limit, 'page')}. Check your page ranges.`,

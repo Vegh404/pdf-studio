@@ -107,7 +107,10 @@ async fn tools_and_openapi_are_served(pool: PgPool) {
             "image-to-pdf",
             "pdf-to-image",
             "edit",
-            "ocr"
+            "ocr",
+            "repair",
+            "lock",
+            "unlock"
         ]
     );
     let doc = get(&app, "/api/openapi.json").await.json();

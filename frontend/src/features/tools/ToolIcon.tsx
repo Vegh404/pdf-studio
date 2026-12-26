@@ -4,9 +4,12 @@ import {
   FileText,
   Images,
   LayoutGrid,
+  Lock,
+  LockOpen,
   Merge,
   PenLine,
   Presentation,
+  Wrench,
   ScanText,
   Shrink,
   Split,
@@ -28,6 +31,9 @@ const ICONS: Record<string, LucideIcon> = {
   'pdf-to-image': FileImage,
   edit: PenLine,
   ocr: ScanText,
+  repair: Wrench,
+  lock: Lock,
+  unlock: LockOpen,
 };
 
 export function ToolIcon({ id }: { id: string }) {

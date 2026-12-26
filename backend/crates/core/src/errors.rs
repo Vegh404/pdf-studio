@@ -49,6 +49,14 @@ pub enum AppError {
     NotEnoughFiles { min: u32 },
     #[error("document is password protected")]
     PasswordProtected,
+    #[error("document is not encrypted")]
+    NotEncrypted,
+    #[error("wrong document password")]
+    WrongDocumentPassword,
+    #[error("new document password has the wrong form")]
+    InvalidDocumentPassword,
+    #[error("nothing in the document can be recovered")]
+    BeyondRepair,
     #[error("too many pages")]
     TooManyPages { max: u32 },
     #[error("page out of range")]
@@ -132,6 +140,10 @@ impl AppError {
             Self::InvalidOptions(_) => "INVALID_OPTIONS",
             Self::NotEnoughFiles { .. } => "NOT_ENOUGH_FILES",
             Self::PasswordProtected => "PASSWORD_PROTECTED",
+            Self::NotEncrypted => "NOT_ENCRYPTED",
+            Self::WrongDocumentPassword => "WRONG_DOCUMENT_PASSWORD",
+            Self::InvalidDocumentPassword => "INVALID_DOCUMENT_PASSWORD",
+            Self::BeyondRepair => "BEYOND_REPAIR",
             Self::TooManyPages { .. } => "TOO_MANY_PAGES",
             Self::PageOutOfRange { .. } => "PAGE_OUT_OF_RANGE",
             Self::TooManyOutputs { .. } => "TOO_MANY_OUTPUTS",
@@ -219,6 +231,16 @@ impl AppError {
             Self::PasswordProtected => {
                 "File ini terkunci password atau dibatasi pemiliknya. Buka kuncinya dulu, lalu \
                  unggah lagi."
+                    .into()
+            }
+            Self::NotEncrypted => "PDF ini tidak dikunci, jadi bisa langsung dipakai.".into(),
+            Self::WrongDocumentPassword => "Password-nya salah. Periksa lagi lalu coba ulang.".into(),
+            Self::InvalidDocumentPassword => {
+                "Password harus minimal 4 karakter dan tidak terlalu panjang.".into()
+            }
+            Self::BeyondRepair => {
+                "Isi PDF ini tidak bisa diselamatkan. Coba unduh ulang atau minta salinan baru dari \
+                 pengirimnya."
                     .into()
             }
             Self::TooManyPages { max } => {

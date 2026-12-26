@@ -1,6 +1,6 @@
 import { getLanguage, type Language, type Message } from './i18n';
 
-export type ToolCategory = 'convert' | 'organize' | 'optimize' | 'edit' | 'ocr';
+export type ToolCategory = 'convert' | 'organize' | 'optimize' | 'edit' | 'ocr' | 'secure';
 
 export type FileFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'jpeg' | 'png';
 
@@ -129,6 +129,8 @@ export interface PageEdit {
 
 export type ProcessOptions =
   | { tool: 'edit'; pages: PageEdit[] }
+  | { tool: 'repair' }
+  | { tool: 'lock' | 'unlock'; password: string }
   | { tool: 'ocr'; languages: string[] }
   | { tool: 'merge'; file_ids: string[] }
   | { tool: 'split'; by: SplitBy }

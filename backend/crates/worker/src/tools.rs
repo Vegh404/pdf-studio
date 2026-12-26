@@ -17,7 +17,7 @@ use pdf_studio_core::{
     processing::{
         edit::{PageEdit, image_ids},
         options::{
-            CompressPreset, ImageFormat, MAX_OUTPUT_FILES, PagePick, PageRange, PageSize,
+            CompressPreset, ImageFormat, MAX_OUTPUT_FILES, PagePick, PageRange, PageSize, Password,
             ProcessOptions, SplitBy,
         },
     },
@@ -91,6 +91,23 @@ impl Work<'_> {
     pub async fn process(self, task: &TaskRow) -> Result<Vec<Output>, AppError> {
         let options: ProcessOptions = serde_json::from_value(task.options.clone())
             .map_err(|_| AppError::Internal("stored options are invalid".into()))?;
+        let has_password = matches!(
+            options,
+            ProcessOptions::Lock { .. } | ProcessOptions::Unlock { .. }
+        );
+        let result = self.dispatch(task, options).await;
+        // Selagi task ini masih memegang job, jadi password proses berikutnya tidak mungkin terhapus.
+        if has_password {
+            self.forget_password(task).await?;
+        }
+        result
+    }
+
+    async fn dispatch(
+        &self,
+        task: &TaskRow,
+        options: ProcessOptions,
+    ) -> Result<Vec<Output>, AppError> {
         match options {
             ProcessOptions::ImageToPdf { page_size, .. } => {
                 return self.images_to_pdf(task, page_size).await;
@@ -99,6 +116,8 @@ impl Work<'_> {
             ProcessOptions::XlsxToPdf {} => return self.office_to_pdf(task, "xlsx").await,
             ProcessOptions::PptxToPdf {} => return self.office_to_pdf(task, "pptx").await,
             ProcessOptions::Ocr { languages } => return self.ocr(task, &languages).await,
+            ProcessOptions::Repair {} => return self.repair(task).await,
+            ProcessOptions::Unlock { .. } => return self.unlock(task).await,
             _ => {}
         }
         let inputs = self.inspect_inputs(task).await?;
@@ -124,11 +143,14 @@ impl Work<'_> {
             | ProcessOptions::DocxToPdf {}
             | ProcessOptions::XlsxToPdf {}
             | ProcessOptions::PptxToPdf {}
+            | ProcessOptions::Repair {}
+            | ProcessOptions::Unlock { .. }
             | ProcessOptions::Ocr { .. } => unreachable!("ditangani di atas"),
             ProcessOptions::Split { by } => self.split(input, &by).await,
             ProcessOptions::Organize { pages } => self.organize(input, &pages).await,
             ProcessOptions::Edit { .. } => self.edit(task, input).await,
             ProcessOptions::Compress { preset } => self.compress(input, preset).await,
+            ProcessOptions::Lock { .. } => self.lock(task, input).await,
         }
     }
 
@@ -512,7 +534,7 @@ impl Work<'_> {
                 .storage
                 .locate(task.job_id, &file.relative_path)
                 .await?;
-            if file.mime_type == jobs::EDITS_MIME {
+            if file.mime_type == jobs::PRIVATE_MIME {
                 edits = Some(path);
             } else {
                 images.push((file.id, path));
@@ -557,6 +579,135 @@ impl Work<'_> {
             pages: picks.len() as u32,
         }])
         .await
+    }
+
+    /// Satu-satunya file input, tanpa memeriksa isinya.
+    async fn only_file(&self, task: &TaskRow) -> Result<(PathBuf, String), AppError> {
+        let mut files = self.input_files(task).await?;
+        match files.pop() {
+            Some(file) if files.is_empty() => Ok(file),
+            _ => Err(AppError::Internal("tool expects exactly one input".into())),
+        }
+    }
+
+    async fn password(&self, task: &TaskRow) -> Result<Password, AppError> {
+        let materials = {
+            let mut connection = self.pool.acquire().await?;
+            jobs::materials(&mut connection, task.job_id).await?
+        };
+        let file = materials
+            .into_iter()
+            .find(|file| file.mime_type == jobs::PRIVATE_MIME)
+            .ok_or_else(|| AppError::Internal("password is missing".into()))?;
+        let path = self
+            .storage
+            .locate(task.job_id, &file.relative_path)
+            .await?;
+        let content = tokio::fs::read(&path)
+            .await
+            .map_err(|error| AppError::Internal(format!("read password: {:?}", error.kind())))?;
+        serde_json::from_slice(&content)
+            .map_err(|_| AppError::Internal("stored password is invalid".into()))
+    }
+
+    /// Password tidak menunggu masa simpan habis, berhasil atau tidak prosesnya.
+    async fn forget_password(&self, task: &TaskRow) -> Result<(), AppError> {
+        let paths = {
+            let mut connection = self.pool.acquire().await?;
+            jobs::delete_private(&mut connection, task.job_id).await?
+        };
+        for path in paths {
+            self.storage.remove(task.job_id, &path).await?;
+        }
+        Ok(())
+    }
+
+    async fn lock(&self, task: &TaskRow, input: &Input) -> Result<Vec<Output>, AppError> {
+        let password = self.password(task).await?;
+        let path = self.run.scratch.path("terkunci");
+        self.run.lock(&input.path, &password, &path).await?;
+        // Hasil yang masih bisa dibuka tanpa password tidak boleh dirilis.
+        if !matches!(
+            self.run.inspect(&path).await,
+            Err(AppError::PasswordProtected)
+        ) {
+            return Err(AppError::ProcessingFailed("result is not encrypted".into()));
+        }
+        self.run.verify(&path, input.pages, Some(&password)).await?;
+        Ok(vec![Output {
+            path,
+            display_name: self.named(input, "terkunci", "locked"),
+            mime_type: PDF,
+            page_count: Some(input.pages),
+            is_archive: false,
+        }])
+    }
+
+    async fn unlock(&self, task: &TaskRow) -> Result<Vec<Output>, AppError> {
+        let (source, stem) = self.only_file(task).await?;
+        if !self.run.is_encrypted(&source).await? {
+            // File rusak juga terbaca sebagai tidak terkunci.
+            self.run.count_pages(&source).await?;
+            return Err(AppError::NotEncrypted);
+        }
+        let password = self.password(task).await?;
+        let path = self.run.scratch.path("terbuka");
+        self.run.unlock(&source, &password, &path).await?;
+        let pages = self.run.inspect(&path).await?;
+        self.check_page_limit(pages)?;
+        let input = Input {
+            path: source,
+            stem,
+            pages,
+        };
+        self.verified(vec![Part {
+            path,
+            name: self.named(&input, "terbuka", "unlocked"),
+            pages,
+        }])
+        .await
+    }
+
+    fn check_page_limit(&self, pages: u32) -> Result<(), AppError> {
+        let max = self.limits.max_pages;
+        if pages > max {
+            return Err(AppError::TooManyPages { max });
+        }
+        Ok(())
+    }
+
+    /// Halaman yang ternyata kosong dilaporkan, karena qpdf menganggap isi yang hilang sebagai
+    /// berhasil.
+    async fn repair(&self, task: &TaskRow) -> Result<Vec<Output>, AppError> {
+        let (source, stem) = self.only_file(task).await?;
+        if self.run.is_encrypted(&source).await? {
+            return Err(AppError::PasswordProtected);
+        }
+        let (path, pages) = self.run.repair(&source).await?;
+        self.check_page_limit(pages)?;
+        let empty = self.run.blank_pages(&path).await?;
+        if empty.len() >= pages as usize {
+            return Err(AppError::BeyondRepair);
+        }
+        let input = Input {
+            path: source,
+            stem,
+            pages,
+        };
+        let outputs = self
+            .verified(vec![Part {
+                path,
+                name: self.named(&input, "diperbaiki", "repaired"),
+                pages,
+            }])
+            .await?;
+        let report = OcrReport {
+            pages,
+            empty,
+            ..OcrReport::default()
+        };
+        set_report(self.pool, task, &report).await?;
+        Ok(outputs)
     }
 
     async fn ocr(&self, task: &TaskRow, languages: &[String]) -> Result<Vec<Output>, AppError> {
@@ -726,7 +877,7 @@ impl Work<'_> {
     async fn verified(&self, parts: Vec<Part>) -> Result<Vec<Output>, AppError> {
         stream::iter(parts)
             .map(|part| async move {
-                self.run.verify(&part.path, part.pages).await?;
+                self.run.verify(&part.path, part.pages, None).await?;
                 Ok(Output {
                     path: part.path,
                     display_name: part.name,

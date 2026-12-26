@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use pdf_studio_core::errors::AppError;
+use pdf_studio_core::{errors::AppError, processing::options::Password};
 use uuid::Uuid;
 
 use super::{Finished, Run};
@@ -42,13 +42,63 @@ impl Run<'_> {
 
     /// Memastikan dokumen input bisa dibaca dan mengembalikan jumlah halamannya.
     pub async fn inspect(&self, path: &Path) -> Result<u32, AppError> {
+        if self.is_encrypted(path).await? {
+            return Err(AppError::PasswordProtected);
+        }
+        self.count_pages(path).await
+    }
+
+    pub async fn is_encrypted(&self, path: &Path) -> Result<bool, AppError> {
         let encryption = self
             .qpdf(vec!["--requires-password".into(), path.into()])
             .await?;
         // 0: butuh password. 3: terenkripsi tanpa password buka. 2: tidak terenkripsi, atau rusak.
-        if matches!(encryption.status.code(), Some(0 | 3)) {
-            return Err(AppError::PasswordProtected);
+        Ok(matches!(encryption.status.code(), Some(0 | 3)))
+    }
+
+    /// Menghapus enkripsi. Password yang salah ditolak, juga jika hanya membatasi cetak dan salin.
+    pub async fn unlock(
+        &self,
+        input: &Path,
+        password: &Password,
+        output: &Path,
+    ) -> Result<(), AppError> {
+        let secret = format!("--password={}", password.expose());
+        let mut check = args(&[&secret, "--requires-password"]);
+        check.push(input.into());
+        if self.qpdf_from_file(&check).await?.status.code() != Some(3) {
+            return Err(AppError::WrongDocumentPassword);
         }
+        let mut list = args(&["--no-warn", &secret, "--decrypt"]);
+        list.extend([input.into(), output.into()]);
+        let finished = self.qpdf_from_file(&list).await?;
+        if !succeeded(&finished) {
+            return Err(AppError::CorruptFile);
+        }
+        Ok(())
+    }
+
+    /// Mengunci dengan AES-256.
+    pub async fn lock(
+        &self,
+        input: &Path,
+        password: &Password,
+        output: &Path,
+    ) -> Result<(), AppError> {
+        let password = password.expose();
+        let mut list = args(&[
+            "--no-warn",
+            "--encrypt",
+            &format!("--user-password={password}"),
+            &format!("--owner-password={password}"),
+            "--bits=256",
+            "--",
+        ]);
+        list.extend([input.into(), output.into()]);
+        Self::check_run(&self.qpdf_from_file(&list).await?, "lock")
+    }
+
+    pub async fn count_pages(&self, path: &Path) -> Result<u32, AppError> {
         let counted = self
             .qpdf(vec![
                 "--no-warn".into(),
@@ -63,15 +113,18 @@ impl Run<'_> {
     }
 
     /// Membuka ulang hasil dan membaca seluruh stream-nya. Hasil yang gagal di sini tidak dirilis.
-    pub async fn verify(&self, path: &Path, expected_pages: u32) -> Result<(), AppError> {
-        let checked = self
-            .qpdf(vec![
-                "--no-warn".into(),
-                "--check".into(),
-                "--show-npages".into(),
-                path.into(),
-            ])
-            .await?;
+    pub async fn verify(
+        &self,
+        path: &Path,
+        expected_pages: u32,
+        password: Option<&Password>,
+    ) -> Result<(), AppError> {
+        let mut list = args(&["--no-warn", "--check", "--show-npages"]);
+        if let Some(password) = password {
+            list.push(format!("--password={}", password.expose()).into());
+        }
+        list.push(path.into());
+        let checked = self.qpdf_from_file(&list).await?;
         let pages = checked
             .stdout
             .lines()
@@ -151,6 +204,26 @@ impl Run<'_> {
         list.extend(args(&["--pages", ".", "1-z", "--"]));
         list.push(output.into());
         Self::check_run(&self.qpdf(list).await?, "normalize")
+    }
+
+    /// Menyusun halaman ke dokumen baru jika kerangka dokumennya masih cacat.
+    ///
+    /// qpdf tidak selalu melengkapi trailer yang hilang, dan sebagian pembaca PDF menolaknya.
+    /// Bookmark ikut hilang, jadi hanya dilakukan bila perlu.
+    pub async fn renew_if_broken(&self, input: PathBuf) -> Result<PathBuf, AppError> {
+        let checked = self
+            .qpdf(vec!["--show-npages".into(), (&input).into()])
+            .await?;
+        if checked.status.code() == Some(0) {
+            return Ok(input);
+        }
+        let output = self.scratch.path("kerangka-baru");
+        let mut list = args(&["--no-warn", "--empty", "--pages"]);
+        list.push(input.into());
+        list.extend(args(&["1-z", "--"]));
+        list.push((&output).into());
+        Self::check_run(&self.qpdf(list).await?, "renew")?;
+        Ok(output)
     }
 
     /// Memindahkan rotasi halaman ke dalam isinya.

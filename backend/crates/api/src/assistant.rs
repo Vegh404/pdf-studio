@@ -224,8 +224,13 @@ pub fn instructions(
          - The editor adds text, images, signatures, highlights, watermarks, and page numbers. It \
          cannot retype the original text; cover it with a box and write over it instead.\n\
          - Scanned PDFs need OCR before converting to Word or Excel.\n\
-         - Not possible: adding or removing passwords, opening locked PDFs, translating, \
-         summarizing, or writing documents.\n\n\
+         - Locking and unlocking work only for PDF files, never for Word, Excel, or PowerPoint.\n\
+         - A locked PDF must be unlocked with the unlock tool before any other tool accepts it. The \
+         visitor must type its password; a forgotten password cannot be found, guessed, or removed.\n\
+         - Repairing recovers what is still inside a damaged PDF. Parts that never arrived, such as \
+         the rest of an interrupted download, cannot be restored.\n\
+         - Not possible: opening a locked PDF without its password, repairing Office files, \
+         translating, summarizing, or writing documents.\n\n\
          RULES:\n\
          - {style}\n\
          - Go straight to the answer. Greet only when the visitor greets you.\n\

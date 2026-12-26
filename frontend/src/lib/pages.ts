@@ -97,6 +97,36 @@ export const PAGES: Record<string, Record<PageLanguage, PageText>> = {
       'Recognize text in scanned PDFs so it can be searched and copied. Supports English and Indonesian.',
     ],
   ),
+  '/tools/repair': page(
+    [
+      'Perbaiki PDF Rusak Online Gratis',
+      'Selamatkan isi PDF yang rusak, terpotong, atau tidak bisa dibuka. Gratis, tanpa akun, dan file dihapus otomatis.',
+    ],
+    [
+      'Repair Damaged PDF Online Free',
+      'Recover the contents of a PDF that is damaged, cut off, or will not open. Free, no account, and files are deleted automatically.',
+    ],
+  ),
+  '/tools/lock': page(
+    [
+      'Kunci PDF dengan Password Online Gratis',
+      'Pasang password di PDF dengan enkripsi AES-256 supaya tidak semua orang bisa membukanya. Gratis dan tanpa akun.',
+    ],
+    [
+      'Password Protect PDF Online Free',
+      'Add a password to a PDF with AES-256 encryption so that not everyone can open it. Free and without an account.',
+    ],
+  ),
+  '/tools/unlock': page(
+    [
+      'Buka Kunci PDF Online Gratis',
+      'Hapus password dari PDF yang password-nya Anda ketahui supaya bisa dibuka langsung. Gratis dan tanpa akun.',
+    ],
+    [
+      'Unlock PDF Online Free',
+      'Remove the password from a PDF when you know it, so that it opens right away. Free and without an account.',
+    ],
+  ),
   '/tools/docx-to-pdf': page(
     [
       'Ubah Word ke PDF Online Gratis',
