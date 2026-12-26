@@ -1,7 +1,6 @@
 import { Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ThemedImage } from '../../components/ThemedImage';
 import { askAssistant } from '../../lib/api';
 import { useText } from '../../lib/i18n';
 import { LAVI } from '../../lib/mascots';
@@ -114,12 +113,13 @@ function Panel({ history, facts, ask, close }: PanelProps) {
         className="relative flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 text-[0.95rem] leading-relaxed"
       >
         <li>
-          <ThemedImage
-            images={LAVI.full}
+          <img
+            loading="lazy"
+            src={LAVI.full}
             alt={t.chat.mascot}
             width={480}
             height={427}
-            className="relative mx-auto w-40"
+            className="mx-auto h-auto w-40"
           />
           <p className="mt-2 rounded-2xl bg-brand/10 px-4 py-2.5">{t.chat.greeting}</p>
         </li>
@@ -279,14 +279,22 @@ export function Chat() {
       className="fixed right-3 bottom-3 z-10 cursor-pointer rounded-full transition-transform hover:-translate-y-1 lg:right-5 lg:bottom-4 lg:rounded-3xl"
     >
       <span className="block size-15 overflow-hidden rounded-full border-2 border-brand bg-surface shadow-card lg:hidden">
-        <ThemedImage images={LAVI.face} alt="" width={192} height={192} className="relative" />
+        <img
+          loading="lazy"
+          src={LAVI.face}
+          alt=""
+          width={192}
+          height={192}
+          className="h-auto w-full"
+        />
       </span>
-      <ThemedImage
-        images={LAVI.full}
+      <img
+        loading="lazy"
+        src={LAVI.full}
         alt=""
         width={480}
         height={427}
-        className="relative w-32 drop-shadow-lg max-lg:hidden"
+        className="h-auto w-32 drop-shadow-lg max-lg:hidden"
       />
     </button>
   );

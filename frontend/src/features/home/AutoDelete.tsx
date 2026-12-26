@@ -1,6 +1,5 @@
 import { Clock } from 'lucide-react';
 import { Link } from 'react-router';
-import { ThemedImage } from '../../components/ThemedImage';
 import { useText } from '../../lib/i18n';
 import { useRetention } from '../tools/useTools';
 import { CHIBI } from '../../lib/mascots';
@@ -31,12 +30,13 @@ export function AutoDelete() {
       >
         {t.layout.privacyLong}
       </Link>
-      <ThemedImage
-        images={CHIBI}
+      <img
+        src={CHIBI}
         alt={t.home.chibi}
         width={800}
         height={710}
-        className="absolute right-0 bottom-0 w-1/2 max-w-64"
+        loading="lazy"
+        className="absolute right-0 bottom-0 h-auto w-1/2 max-w-64"
       />
     </section>
   );

@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import themeScript from '../../public/theme.js?raw';
-import { HERO } from '../lib/mascots';
 import { COLOR_THEMES } from '../lib/theme';
 import { AppRoutes } from './AppRoutes';
 
@@ -115,22 +114,13 @@ describe('kerangka aplikasi', () => {
     expect(localStorage.getItem('pdf-studio-theme')).toBe('dark');
   });
 
-  it('mengganti maskot setelah gambar tema gelap siap', () => {
-    const { light, dark } = HERO;
-    HERO.dark = '/gelap.webp';
-    try {
-      open('/');
-      const visible = () => screen.getByRole('img', { name: /Maskot PDF Studio/ });
-      fireEvent.load(visible());
-      fireEvent.click(screen.getByRole('button', { name: 'Gunakan tema gelap' }));
-      expect(visible()).toHaveAttribute('src', light);
-      fireEvent.load(document.querySelector('img[src="/gelap.webp"]') as Element);
-      expect(visible()).toHaveAttribute('src', '/gelap.webp');
-      fireEvent.click(screen.getByRole('button', { name: 'Gunakan tema terang' }));
-      expect(visible()).toHaveAttribute('src', light);
-    } finally {
-      HERO.dark = dark;
-    }
+  it('menampilkan maskot yang sama di tema terang dan gelap', () => {
+    open('/');
+    const mascot = () => screen.getByRole('img', { name: /Maskot PDF Studio/ }).getAttribute('src');
+    const light = mascot();
+    fireEvent.click(screen.getByRole('button', { name: /tema gelap/ }));
+    expect(document.documentElement).toHaveClass('dark');
+    expect(mascot()).toBe(light);
   });
 
   it('mengganti warna, mengingatnya, dan bisa dikembalikan', () => {
