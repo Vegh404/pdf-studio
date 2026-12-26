@@ -378,10 +378,16 @@ async fn running_process_is_stopped_before_its_files_are_removed(pool: PgPool) {
     let app = TestApp::new(pool.clone(), &[]).await;
     let client = job_with_file(&app).await;
     enqueue(&app, &client).await;
-    let worker = processor(&app);
+    let patient = Timing {
+        lease: Duration::from_secs(60),
+        grace: Duration::from_secs(30),
+        ..TIMING
+    };
+    let worker = TaskWorker::new(app.state.pool.clone(), app.state.storage.clone(), patient);
     let task = worker.claim().await.unwrap().unwrap();
 
     let (started, wait_started) = oneshot::channel();
+    let (checked, wait_checked) = oneshot::channel();
     let storage = app.state.storage.clone();
     let job_id = id_of(&client);
     let work = worker.run(&task, |cancel| async move {
@@ -391,6 +397,8 @@ async fn running_process_is_stopped_before_its_files_are_removed(pool: PgPool) {
             std::fs::write(storage.work_path(job_id), b"x").unwrap();
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+        // Proses baru benar-benar mati setelah cleanup diperiksa, secepat apa pun mesinnya.
+        wait_checked.await.unwrap();
         Err(AppError::Internal("stopped".into()))
     });
     let cleanup = async {
@@ -400,6 +408,7 @@ async fn running_process_is_stopped_before_its_files_are_removed(pool: PgPool) {
         let report = cleaner(&app).run_once().await.unwrap();
         assert_eq!((report.expired, report.cleaned, report.failed), (1, 0, 0));
         assert!(app.root.join(&client.id).exists());
+        checked.send(()).unwrap();
     };
     let (outcome, ()) = tokio::join!(work, cleanup);
     assert_eq!(outcome.unwrap(), Outcome::Stopped);
