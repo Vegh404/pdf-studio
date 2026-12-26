@@ -41,6 +41,8 @@ tower-http = { version = "0.7", features = ["catch-panic", "cors", "set-header"]
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 ttf-parser = "=0.25.1"
+# Klien HTTPS untuk asisten; sertifikat akar ikut di dalam binary.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 utoipa = { version = "6", features = ["axum_extras", "chrono", "uuid"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 # Tanpa codec secara default. Worker menyalakan deflate untuk menulis DOCX dan PPTX.

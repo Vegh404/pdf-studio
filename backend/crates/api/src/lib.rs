@@ -2,6 +2,7 @@
 
 pub mod admin;
 pub mod api;
+pub mod assistant;
 pub mod errors;
 pub mod limits;
 pub mod middleware;
@@ -24,6 +25,8 @@ pub struct AppState {
     pub logins: Arc<LoginGuard>,
     pub limiter: Arc<limits::Limiter>,
     pub stats: api::StatsCache,
+    /// Kosong jika asisten tidak dinyalakan.
+    pub assistant: Option<Arc<assistant::Assistant>>,
 }
 
 impl AppState {
@@ -35,6 +38,10 @@ impl AppState {
             logins: Arc::default(),
             limiter: Arc::new(limits::Limiter::new(&config)),
             stats: api::StatsCache::default(),
+            assistant: config
+                .assistant
+                .clone()
+                .map(|config| Arc::new(assistant::Assistant::new(config))),
             config: Arc::new(config),
         }
     }

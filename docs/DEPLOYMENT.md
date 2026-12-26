@@ -18,7 +18,7 @@ Internet ── 443 ── Nginx on the server (HTTPS) ── 127.0.0.1:8200 ─
 - These are upper limits, about 2 GB in total. Each service can be watched and restarted on its own.
 - Only `web` has a port, and only on `127.0.0.1`. PostgreSQL cannot be reached from outside.
 - Documents are in the `job_data` volume. It is not mounted into `web`, and Nginx streams documents without writing them to disk.
-- The API, the workers, and the database are on a network without internet access. The application containers run without root, with a read-only file system.
+- The workers and the database are on a network without internet access. Only the API can connect outward, for the optional AI chat. The application containers run without root, with a read-only file system.
 
 ## Checklist
 
@@ -30,7 +30,7 @@ Internet ── 443 ── Nginx on the server (HTTPS) ── 127.0.0.1:8200 ─
 | DNS | An A record for the domain that points to the server, and an AAAA record only if the server has IPv6 |
 | TLS | Certificate from Let's Encrypt, automatic renewal tested |
 | Environment | `.env` with its own `POSTGRES_PASSWORD`, readable by the owner only |
-| Networks | `10.87.0.0/24` and `10.87.1.0/24` are not in use: `ip route` |
+| Networks | `10.87.0.0/24`, `10.87.1.0/24`, and `10.87.2.0/24` are not in use: `ip route` |
 | Storage | Nothing to prepare. The volume belongs to user 10001, and only that user can read it. |
 
 ## 1. Install
@@ -59,6 +59,17 @@ docker compose run --rm api create-admin <name>
 ```
 
 The password is shown once.
+
+### AI chat (optional)
+
+The chat helper has prepared answers. To let it answer other questions with AI, create a [Workers AI API token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) in Cloudflare, add it to `.env`, and run `deploy/deploy.sh` again:
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=<account id>
+CLOUDFLARE_API_TOKEN=<token>
+```
+
+Questions are then sent to Cloudflare; the chat and the privacy page say so. `ASSISTANT_DAILY_LIMIT` (150) keeps usage near the free daily allowance. When the limit is reached or the service fails, the chat falls back to its prepared answers.
 
 ## 2. Try it without a domain
 

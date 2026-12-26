@@ -79,8 +79,14 @@ services:
       <<: *environment
       API_HOST: 0.0.0.0
       API_PORT: 8080
+      # Optional AI answers in the chat. Only the API gets the token.
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_MODEL: ${CLOUDFLARE_MODEL:-}
+      ASSISTANT_DAILY_LIMIT: ${ASSISTANT_DAILY_LIMIT:-150}
       # Requests arrive from the web container, and there from the Docker gateway.
       TRUSTED_PROXIES: ${FRONTEND_SUBNET:-10.87.0.0/24},${BACKEND_SUBNET:-10.87.1.0/24}
+    networks: [backend, outbound]
     mem_limit: 256m
     memswap_limit: 256m
     cpus: 0.5
@@ -172,6 +178,11 @@ networks:
     ipam:
       config:
         - subnet: ${BACKEND_SUBNET:-10.87.1.0/24}
+  # Lets the API, and nothing else, reach the AI service of the chat.
+  outbound:
+    ipam:
+      config:
+        - subnet: ${OUTBOUND_SUBNET:-10.87.2.0/24}
 
 volumes:
   postgres_data:

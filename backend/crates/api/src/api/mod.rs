@@ -1,6 +1,7 @@
 //! Endpoint publik.
 
 pub(crate) mod access;
+mod chat;
 mod fonts;
 pub(crate) mod health;
 mod jobs;
@@ -38,6 +39,7 @@ const OPTIONS_BODY_LIMIT: usize = 3 * 1024 * 1024;
         tools::list,
         stats::show,
         fonts::show,
+        chat::ask,
         jobs::create,
         jobs::show,
         jobs::cancel,
@@ -70,6 +72,7 @@ pub fn router(config: &Config) -> Router<AppState> {
         .route("/stats", get(stats::show))
         .nest("/admin", admin::router())
         .route("/fonts/{id}", get(fonts::show))
+        .route("/chat", post(chat::ask))
         .route("/openapi.json", get(openapi))
         .route("/jobs", post(jobs::create))
         .route("/jobs/{job_id}", get(jobs::show).delete(jobs::cancel))

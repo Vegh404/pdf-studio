@@ -1,4 +1,3 @@
-import { LoaderCircle } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { ApiError, errorMessage, type Limits, type ProcessOptions } from '../../lib/api';
 import { useText, type Message } from '../../lib/i18n';
@@ -18,6 +17,7 @@ import {
 } from './OfficeOptions';
 import { OrganizeOptions } from './OrganizeOptions';
 import { RunButton } from './RunButton';
+import { Working } from './Working';
 import { SplitOptions } from './SplitOptions';
 
 export interface OptionsProps {
@@ -153,24 +153,7 @@ export function ProcessPanel(props: Props) {
           onRun={onRun}
         />
       )}
-      {busy && (
-        <p role="status" className="mt-4 flex items-center gap-2 font-semibold">
-          <LoaderCircle size={18} aria-hidden className="animate-spin motion-reduce:animate-none" />
-          {queued
-            ? t.process.queued
-            : progress === null
-              ? t.process.working
-              : t.process.progress(progress)}
-        </p>
-      )}
-      {busy && progress !== null && (
-        <progress
-          aria-label={t.process.settings}
-          max={100}
-          value={progress}
-          className="mt-3 h-2 w-full accent-brand"
-        />
-      )}
+      {busy && <Working queued={queued} progress={progress} />}
       {!busy && error && (
         <p role="alert" className="mt-4 font-semibold text-danger">
           {error(t)}

@@ -2,6 +2,21 @@ import type { ErrorParams } from '../api';
 
 const limitMb = ({ limit = 0 }: ErrorParams) => Math.floor(limit / (1024 * 1024));
 
+/** Batas yang sedang berlaku, untuk jawaban Lavi. */
+interface ChatFacts {
+  minutes: number;
+  fileMb: number;
+  files: number;
+  /** Pertanyaan bisa dijawab AI. */
+  ai: boolean;
+}
+interface ChatTopic {
+  question: string;
+  answer: (facts: ChatFacts) => string;
+}
+/** Menjaga nama setiap topik tetap dikenal TypeScript. */
+const chatTopics = <Id extends string>(topics: Record<Id, ChatTopic>) => topics;
+
 const SCAN_NOTE =
   'Halaman hasil scan tidak punya teks. Dokumen yang seluruhnya hasil scan ditolak; jalankan OCR lebih dulu.';
 
@@ -153,6 +168,183 @@ export const id = {
     findMe: 'Temukan aku di sini',
     newTab: '(terbuka di tab baru)',
   },
+  chat: {
+    open: 'Tanya Lavi',
+    title: 'Lavi',
+    role: 'Teman ngobrol soal PDF',
+    close: 'Tutup obrolan',
+    log: 'Obrolan dengan Lavi',
+    you: 'Kamu:',
+    mascot: 'Lavi mengedipkan mata dari balik laptop bersama kucing putih',
+    greeting:
+      'Hai, aku Lavi! Lagi bingung soal PDF? Pilih pertanyaan di bawah atau ketik aja sendiri.',
+    unknown:
+      'Waduh, yang itu aku belum tahu jawabannya. Coba tanya pakai kata lain yang lebih singkat, atau pilih yang di bawah ini ya.',
+    placeholder: 'Tanya apa aja soal PDF…',
+    send: 'Kirim',
+    note: 'Jawabannya otomatis, bukan AI. Obrolan ini nggak dikirim atau disimpan.',
+    aiNote:
+      'Dibantu AI, jadi bisa salah. Pertanyaan diproses Cloudflare, jangan tulis data pribadi ya.',
+    thinking: 'Lavi lagi mikir…',
+    links: {
+      tools: 'Lihat semua tool',
+      convert: 'Tool konversi',
+      merge: 'Gabung PDF',
+      split: 'Pisah PDF',
+      organize: 'Atur Halaman',
+      compress: 'Kompres PDF',
+      edit: 'Edit PDF',
+      ocr: 'OCR',
+      'docx-to-pdf': 'Word ke PDF',
+      'xlsx-to-pdf': 'Excel ke PDF',
+      'pptx-to-pdf': 'PowerPoint ke PDF',
+      'pdf-to-docx': 'PDF ke Word',
+      'pdf-to-xlsx': 'PDF ke Excel',
+      'pdf-to-pptx': 'PDF ke PowerPoint',
+      'image-to-pdf': 'Gambar ke PDF',
+      'pdf-to-image': 'PDF ke Gambar',
+      about: 'Tentang',
+      privacy: 'Privasi',
+    },
+    topics: chatTopics({
+      hello: { question: 'Halo!', answer: () => 'Halo juga! Mau dibantu apa nih?' },
+      thanks: {
+        question: 'Makasih!',
+        answer: () => 'Sama-sama! Kalau bingung lagi, panggil aku aja ya.',
+      },
+      bot: {
+        question: 'Lavi itu siapa sih?',
+        answer: ({ ai }) =>
+          ai
+            ? 'Aku Lavi, maskotnya PDF Studio! Aku bukan orang. Pertanyaan umum udah kusiapin jawabannya, sisanya kujawab pakai AI. Jadi kadang aku bisa salah ya.'
+            : 'Aku Lavi, maskotnya PDF Studio! Aku bukan orang dan bukan AI. Jawabanku udah disiapin dari awal, jadi aku cuma ngerti soal PDF Studio.',
+      },
+      maker: {
+        question: 'Siapa yang bikin PDF Studio?',
+        answer: () =>
+          'Yang bikin hwasalty. Cerita sama kontaknya ada di halaman Tentang, mampir aja!',
+      },
+      start: {
+        question: 'Cara pakainya gimana?',
+        answer: () =>
+          'Gampang kok! Pilih tool, unggah file, atur sesuai maumu, terus unduh hasilnya. Nggak perlu bikin akun. Di sini kamu bisa gabung, pisah, kompres, edit, konversi, sampai baca teks dari hasil scan.',
+      },
+      convert: {
+        question: 'File apa aja yang bisa dikonversi?',
+        answer: () =>
+          'Word, Excel, PowerPoint, JPG, sama PNG bisa dijadiin PDF. Sebaliknya, PDF juga bisa jadi Word, Excel, PowerPoint, JPG, atau PNG. Buat file Office, pakai yang DOCX, XLSX, atau PPTX ya.',
+      },
+      officeToPdf: {
+        question: 'Ubah Word ke PDF gimana?',
+        answer: () =>
+          'Pilih tool sesuai jenis filenya, terus unggah deh. Yang diterima DOCX, XLSX, sama PPTX. Kalau font-nya nggak ada di server, diganti yang mirip, jadi barisnya bisa geser dikit.',
+      },
+      pdfToOffice: {
+        question: 'Ubah PDF ke Word gimana?',
+        answer: () =>
+          'Buka tool sesuai hasil yang kamu mau, terus unggah PDF-nya. Isinya disusun ulang biar bisa diedit, jadi tampilannya nggak selalu sama persis. Kalau PDF-nya hasil scan, jalanin OCR dulu ya.',
+      },
+      imageToPdf: {
+        question: 'Mau jadiin foto ke PDF, gimana?',
+        answer: () =>
+          'Unggah JPG atau PNG-nya, geser buat ngatur urutan, terus jadiin satu PDF. Satu gambar jadi satu halaman.',
+      },
+      pdfToImage: {
+        question: 'Ubah PDF ke gambar gimana?',
+        answer: () =>
+          'Unggah PDF-nya, pilih JPG atau PNG sama resolusinya, terus ekspor. Bisa pilih halaman tertentu aja kok.',
+      },
+      quality: {
+        question: 'Hasil konversinya bakal sama persis?',
+        answer: () =>
+          'Belum tentu. Kalau dokumennya simpel biasanya mirip banget, tapi yang tata letaknya rumit mungkin perlu dirapiin. Kalau butuh yang sama persis, ubah aja jadi gambar.',
+      },
+      merge: {
+        question: 'Cara gabungin PDF gimana?',
+        answer: ({ files }) =>
+          `Unggah PDF-nya, maksimal ${files} file. Geser buat ngatur urutan, terus gabungin deh.`,
+      },
+      split: {
+        question: 'Cara misahin PDF gimana?',
+        answer: () =>
+          'Unggah satu PDF, terus pilih mau dipisah gimana: tiap halaman, per rentang, ambil halaman tertentu aja, atau per kelompok.',
+      },
+      organize: {
+        question: 'Mau putar atau hapus halaman, gimana?',
+        answer: () =>
+          'Pakai Atur Halaman aja. Di situ kamu bisa muter, hapus, gandain, sama ngubah urutan halaman.',
+      },
+      compress: {
+        question: 'Cara ngecilin ukuran PDF gimana?',
+        answer: () =>
+          'Ada tiga tingkat: Ringan, Seimbang, sama Tinggi. Yang Ringan nggak ngubah kualitas. Dua lainnya nurunin kualitas gambar biar filenya lebih kecil.',
+      },
+      edit: {
+        question: 'Di PDF bisa ngedit apa aja?',
+        answer: () =>
+          'Bisa nambah teks, gambar, tanda tangan, stabilo, watermark, sama nomor halaman. Teks aslinya nggak bisa diketik ulang, tapi bisa kamu tutup pakai kotak terus tulis teks baru di atasnya.',
+      },
+      ocr: {
+        question: 'Kalau PDF-nya hasil scan gimana?',
+        answer: () =>
+          'Pakai OCR! Nanti teks di hasil scan atau foto jadi bisa dicari dan disalin. Habis itu PDF-nya bisa kamu ubah ke Word. Tapi tulisan tangan sama foto buram sering salah kebaca ya.',
+      },
+      limits: {
+        question: 'Ukuran file maksimal berapa?',
+        answer: ({ fileMb, files }) =>
+          `Maksimal ${fileMb} MB per file. Kalau tool-nya bisa nerima banyak file, sekali jalan bisa sampai ${files} file.`,
+      },
+      retention: {
+        question: 'File aku disimpan berapa lama?',
+        answer: ({ minutes }) =>
+          `Cuma ${minutes} menit sejak unggahan pertama. Habis itu file sama hasilnya nggak bisa dibuka lagi, terus dihapus dari server. Jadi jangan lupa unduh dulu ya!`,
+      },
+      privacy: {
+        question: 'File aku aman nggak?',
+        answer: ({ minutes }) =>
+          `Yang bisa buka cuma browser yang ngunggah. Pemilik web ini nggak ngelihat isi dokumenmu, cuma data teknisnya aja. Semua file juga dihapus otomatis setelah ${minutes} menit.`,
+      },
+      free: {
+        question: 'Beneran gratis?',
+        answer: () =>
+          'Beneran! Semua tool gratis, nggak pakai akun, dan hasilnya nggak dikasih watermark.',
+      },
+      account: {
+        question: 'Harus bikin akun dulu?',
+        answer: () => 'Nggak usah! Tinggal buka tool-nya, unggah file, langsung pakai.',
+      },
+      password: {
+        question: 'Kalau PDF-nya dikunci password?',
+        answer: () =>
+          'Yah, PDF yang dikunci password belum bisa diproses di sini. Tool buat masang atau buka password juga belum ada. Buka dulu kuncinya pakai aplikasi lain, terus unggah lagi ya.',
+      },
+      failed: {
+        question: 'Kok file aku gagal diproses?',
+        answer: ({ fileMb }) =>
+          `Biasanya karena filenya rusak, dikunci password, lebih dari ${fileMb} MB, atau masa simpannya udah habis. Coba cek pesan di halaman tool-nya, terus unggah lagi ya.`,
+      },
+      slow: {
+        question: 'Kok prosesnya lama?',
+        answer: () =>
+          'Dokumen diproses gantian, jadi kadang harus ngantre dulu. Dokumen gede sama OCR juga emang butuh waktu lebih lama. Sabar ya!',
+      },
+      download: {
+        question: 'Cara unduh hasilnya gimana?',
+        answer: ({ minutes }) =>
+          `Begitu prosesnya selesai, tombol unduh muncul di halaman tool-nya. Unduh sebelum ${minutes} menit sejak unggahan pertama ya. Kalau halamannya ketutup, cek Dokumen terakhir di beranda, di tab yang sama.`,
+      },
+      mobile: {
+        question: 'Bisa dipakai di HP?',
+        answer: () =>
+          'Bisa dong, langsung dari browser HP. Mau dipasang kayak aplikasi juga bisa lewat menu browser. Tapi buat proses file tetap butuh internet ya.',
+      },
+      display: {
+        question: 'Cara ganti tema atau bahasa gimana?',
+        answer: () =>
+          'Semuanya di kanan atas. ID/EN buat bahasa, matahari atau bulan buat mode terang dan gelap, terus bulatan warna buat ganti tema.',
+      },
+    }),
+  },
   notFound: {
     title: 'Halaman tidak ditemukan',
     body: 'Alamatnya mungkin salah ketik atau sudah berubah.',
@@ -179,6 +371,10 @@ export const id = {
         body: 'Setiap pekerjaan memiliki kunci acak. Pemilik web ini hanya melihat data teknis, bukan isi dokumen Anda.',
       },
     ],
+    assistant: {
+      title: 'Obrolan dengan Lavi dibantu AI',
+      body: 'Pertanyaan yang belum punya jawaban siap pakai dikirim ke Cloudflare Workers AI bersama dua obrolan terakhir. Kami tidak menyimpan isinya, dan dokumen Anda tidak pernah ikut dikirim. Jangan menulis data pribadi di sana.',
+    },
   },
   tools: {
     title: 'Semua tool',
@@ -274,6 +470,8 @@ export const id = {
     reading: 'Membaca halaman…',
     queued: 'Menunggu giliran di server…',
     working: 'Memproses dokumen…',
+    wait: 'Lavi mulai begitu giliran Anda tiba.',
+    stay: 'Lavi sedang mengerjakannya. Hasilnya muncul di sini begitu selesai.',
     progress: (percent: number) => `Memproses dokumen… ${percent}%`,
   },
   merge: {

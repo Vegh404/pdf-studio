@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { LANGUAGES, setLanguage, useLanguage, useText } from '../lib/i18n';
 import { ColorThemePicker } from './ColorThemePicker';
 import { ErrorBoundary } from './ErrorBoundary';
+import { Chat } from '../features/chat/Chat';
 import { useOnline } from '../lib/online';
 import { useTheme } from '../lib/theme';
 
@@ -156,7 +157,7 @@ export function Layout() {
         </ErrorBoundary>
       </main>
       <footer className="mt-16 border-t border-line/70 bg-glass">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-6 text-sm sm:px-6">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-6 pb-24 text-sm sm:px-6 lg:pr-40 lg:pb-6">
           <p className="flex items-center gap-1.5 font-semibold">
             © {new Date().getFullYear()}
             <Link to="/about" className="py-2 hover:text-brand hover:underline">
@@ -169,6 +170,7 @@ export function Layout() {
           </Link>
         </div>
       </footer>
+      <Chat />
     </div>
   );
 }

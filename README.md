@@ -2,7 +2,7 @@
 
 A self-hosted web app for working with PDF and Office documents. No account is needed, and every file expires 30 minutes after the first upload.
 
-**Live at [pdf-studio.hwasalty.com](https://pdf-studio.hwasalty.com).** Merging, splitting, page organizing, compression, conversion between PDF, Office, and images, a PDF editor, OCR, and the admin dashboard work. It can be installed on a server with Docker Compose. The app can be installed as a PWA. The user interface is available in Indonesian and English.
+**Live at [pdf-studio.hwasalty.com](https://pdf-studio.hwasalty.com).** Merging, splitting, page organizing, compression, conversion between PDF, Office, and images, a PDF editor, OCR, and the admin dashboard work. It can be installed on a server with Docker Compose. The app can be installed as a PWA. The user interface is available in Indonesian and English, and a small chat helper answers common questions. It can optionally use AI for other questions, through Cloudflare Workers AI.
 
 - Backend: Rust, Axum, SQLx, PostgreSQL
 - Document engines: qpdf, PDFium, LibreOffice, Tesseract, lopdf, PDF.js

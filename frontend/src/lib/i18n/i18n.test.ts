@@ -12,7 +12,11 @@ afterEach(() => vi.restoreAllMocks());
 function texts(node: unknown, path = ''): [string, string][] {
   if (typeof node === 'string') return [[path, node]];
   if (typeof node === 'function') {
-    const sample = path.startsWith('.errors.codes') ? [{ limit: 5 }] : [5, 6, 7];
+    const sample = path.startsWith('.errors.codes')
+      ? [{ limit: 5 }]
+      : path.startsWith('.chat.topics')
+        ? [{ minutes: 5, fileMb: 6, files: 7, ai: true }]
+        : [5, 6, 7];
     return [[path, String(node(...sample))]];
   }
   return Object.entries(node as object).flatMap(([key, value]) => texts(value, `${path}.${key}`));

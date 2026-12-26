@@ -16,6 +16,8 @@ use crate::AppState;
 pub struct ToolList {
     pub tools: Vec<Tool>,
     pub limits: Limits,
+    /// Pertanyaan kepada Lavi bisa dijawab AI lewat `/api/chat`.
+    pub assistant: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -61,5 +63,6 @@ pub async fn list(State(state): State<AppState>) -> Json<ToolList> {
             ocr_max_pages: state.config.ocr_max_pages,
             ocr_languages,
         },
+        assistant: state.assistant.is_some(),
     })
 }

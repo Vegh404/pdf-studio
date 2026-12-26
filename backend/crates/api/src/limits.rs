@@ -24,6 +24,7 @@ use crate::{AppState, errors::ApiError};
 /// Unggahan punya batas waktunya sendiri. Batas ini mencegah koneksi yang sengaja digantung.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 const TEN_MINUTES: Duration = Duration::from_secs(600);
+const HALF_DAY: Duration = Duration::from_secs(12 * 3600);
 const JOB_MEMORY: Duration = Duration::from_secs(1800);
 const UPLOAD_RETRY_SECS: u64 = 5;
 
@@ -91,6 +92,8 @@ pub enum Action {
     UploadBytes,
     Process,
     Login,
+    /// Pertanyaan yang dijawab AI.
+    Chat,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -140,6 +143,7 @@ impl Limiter {
             Action::Upload => (200.0, TEN_MINUTES),
             Action::UploadBytes => (self.upload_quota as f64, JOB_MEMORY),
             Action::Login => (30.0, TEN_MINUTES / 2),
+            Action::Chat => (20.0, HALF_DAY),
         }
     }
 

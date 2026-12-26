@@ -155,6 +155,178 @@ export const en: Dictionary = {
     findMe: 'Find me here',
     newTab: '(opens in a new tab)',
   },
+  chat: {
+    open: 'Ask Lavi',
+    title: 'Lavi',
+    role: 'PDF Studio helper',
+    close: 'Close chat',
+    log: 'Chat with Lavi',
+    you: 'You:',
+    mascot: 'Lavi winking from behind a laptop with a white cat',
+    greeting:
+      'Hi, I’m Lavi! What would you like to know about PDF Studio? Pick a question or type your own.',
+    unknown:
+      'Sorry, I don’t have an answer for that yet. Try fewer or different words, or pick a question below.',
+    placeholder: 'Type a question…',
+    send: 'Send',
+    note: 'Prepared answers, not AI. This chat is not sent or stored.',
+    aiNote:
+      'Uses AI and can be wrong. Questions are processed by Cloudflare, so leave out personal data.',
+    thinking: 'Lavi is thinking…',
+    links: {
+      tools: 'See all tools',
+      convert: 'Conversion tools',
+      merge: 'Merge PDF',
+      split: 'Split PDF',
+      organize: 'Organize Pages',
+      compress: 'Compress PDF',
+      edit: 'Edit PDF',
+      ocr: 'OCR',
+      'docx-to-pdf': 'Word to PDF',
+      'xlsx-to-pdf': 'Excel to PDF',
+      'pptx-to-pdf': 'PowerPoint to PDF',
+      'pdf-to-docx': 'PDF to Word',
+      'pdf-to-xlsx': 'PDF to Excel',
+      'pdf-to-pptx': 'PDF to PowerPoint',
+      'image-to-pdf': 'Images to PDF',
+      'pdf-to-image': 'PDF to Images',
+      about: 'About',
+      privacy: 'Privacy',
+    },
+    topics: {
+      hello: { question: 'Hello!', answer: () => 'Hello! How can I help?' },
+      thanks: { question: 'Thanks!', answer: () => 'You’re welcome! Happy to help.' },
+      bot: {
+        question: 'Who is Lavi?',
+        answer: ({ ai }) =>
+          ai
+            ? 'I’m Lavi, the PDF Studio mascot. I’m not a person. Common questions have prepared answers, and I use AI for the rest, so I can be wrong sometimes.'
+            : 'I’m Lavi, the PDF Studio mascot. I’m not a person and not an AI. My answers were written in advance, so I only know about PDF Studio.',
+      },
+      maker: {
+        question: 'Who made PDF Studio?',
+        answer: () =>
+          'PDF Studio is made by hwasalty. The story and contacts are on the About page.',
+      },
+      start: {
+        question: 'How does it work?',
+        answer: () =>
+          'Pick a tool, upload your file, choose the options, and download the result. No account needed. You can merge, split, compress, edit, convert, and recognize text in scans.',
+      },
+      convert: {
+        question: 'Which files can I convert?',
+        answer: () =>
+          'Word, Excel, PowerPoint, JPG, and PNG can become PDF. PDF can also become Word, Excel, PowerPoint, JPG, or PNG. For Office files, use DOCX, XLSX, or PPTX.',
+      },
+      officeToPdf: {
+        question: 'How do I turn Word into PDF?',
+        answer: () =>
+          'Pick the tool for your file type and upload it. DOCX, XLSX, and PPTX are accepted. Fonts missing on the server are replaced with similar ones, so lines may shift slightly.',
+      },
+      pdfToOffice: {
+        question: 'How do I turn PDF into Word?',
+        answer: () =>
+          'Open the tool for the format you want and upload the PDF. The content is rebuilt so you can edit it, so it may not look exactly the same. For scans, run OCR first.',
+      },
+      imageToPdf: {
+        question: 'How do I turn photos into a PDF?',
+        answer: () =>
+          'Upload JPG or PNG files, drag them into order, and turn them into one PDF. Each image becomes one page.',
+      },
+      pdfToImage: {
+        question: 'How do I turn a PDF into images?',
+        answer: () =>
+          'Upload the PDF, choose JPG or PNG and a resolution, then export. You can pick only the pages you need.',
+      },
+      quality: {
+        question: 'Will the converted file look the same?',
+        answer: () =>
+          'Not always. Simple documents are usually very close, while complex layouts may need tidying up. If you need the exact look, turn the pages into images.',
+      },
+      merge: {
+        question: 'How do I merge PDFs?',
+        answer: ({ files }) => `Upload up to ${files} PDFs, drag them into order, then merge.`,
+      },
+      split: {
+        question: 'How do I split a PDF?',
+        answer: () =>
+          'Upload one PDF and choose how: every page, by range, only certain pages, or in equal groups.',
+      },
+      organize: {
+        question: 'How do I rotate or delete pages?',
+        answer: () =>
+          'Use Organize Pages. You can rotate, delete, duplicate, and reorder pages there.',
+      },
+      compress: {
+        question: 'How do I make a PDF smaller?',
+        answer: () =>
+          'There are three levels: Light, Balanced, and High. Light keeps the quality. The other two lower the image quality to make the file smaller.',
+      },
+      edit: {
+        question: 'What can I edit in a PDF?',
+        answer: () =>
+          'You can add text, images, signatures, highlights, watermarks, and page numbers. The original text cannot be retyped, but you can cover it with a box and write new text on top.',
+      },
+      ocr: {
+        question: 'What about scanned PDFs?',
+        answer: () =>
+          'Use OCR to make the text in scans or photos searchable and easy to copy. After that you can turn the PDF into Word. Handwriting and blurry photos are often misread.',
+      },
+      limits: {
+        question: 'What is the largest file size?',
+        answer: ({ fileMb, files }) =>
+          `Up to ${fileMb} MB per file. Tools that take several files accept up to ${files} at once.`,
+      },
+      retention: {
+        question: 'How long are my files kept?',
+        answer: ({ minutes }) =>
+          `Files and results can no longer be opened ${count(minutes, 'minute')} after the first upload, and are then deleted from the server. Download your result before the time runs out.`,
+      },
+      privacy: {
+        question: 'Are my files safe?',
+        answer: ({ minutes }) =>
+          `Only the browser that uploaded a file can open it. The owner of this site does not see what is in your documents, only technical data. All files are deleted automatically after ${count(minutes, 'minute')}.`,
+      },
+      free: {
+        question: 'Is it really free?',
+        answer: () => 'Yes, every tool is free, needs no account, and adds no watermark.',
+      },
+      account: {
+        question: 'Do I need an account?',
+        answer: () => 'No. Open a tool, upload your file, and start right away.',
+      },
+      password: {
+        question: 'What about password-protected PDFs?',
+        answer: () =>
+          'PDFs locked with a password cannot be processed here, and PDF Studio has no tool to add or remove passwords yet. Unlock the file with another app first, then upload it again.',
+      },
+      failed: {
+        question: 'Why did my file fail?',
+        answer: ({ fileMb }) =>
+          `Usually the file is damaged, locked with a password, larger than ${fileMb} MB, or its time ran out. Check the message on the tool page, then upload it again.`,
+      },
+      slow: {
+        question: 'Why is it taking so long?',
+        answer: () =>
+          'Documents are processed in turn, so you may have to wait in line. Large documents and OCR also take longer.',
+      },
+      download: {
+        question: 'How do I download the result?',
+        answer: ({ minutes }) =>
+          `A download button appears on the tool page when processing is done. Download it within ${count(minutes, 'minute')} of the first upload. If you left the page, look under Recent documents on the home page in the same tab.`,
+      },
+      mobile: {
+        question: 'Does it work on a phone?',
+        answer: () =>
+          'Yes, right in your phone’s browser. You can also install PDF Studio like an app from the browser menu. Processing files still needs the internet.',
+      },
+      display: {
+        question: 'How do I change the theme or language?',
+        answer: () =>
+          'It is all at the top right: ID/EN for the language, the sun or moon for light and dark mode, and the colored circle for the theme.',
+      },
+    },
+  },
   notFound: {
     title: 'Page not found',
     body: 'The address may be mistyped or may have changed.',
@@ -181,6 +353,10 @@ export const en: Dictionary = {
         body: 'Every job has a random key. The owner of this site only sees technical data, not the contents of your documents.',
       },
     ],
+    assistant: {
+      title: 'Chats with Lavi use AI',
+      body: 'Questions without a prepared answer are sent to Cloudflare Workers AI together with the last two messages. We do not store them, and your documents are never sent. Do not include personal data.',
+    },
   },
   tools: {
     title: 'All tools',
@@ -274,6 +450,8 @@ export const en: Dictionary = {
     reading: 'Reading pages…',
     queued: 'Waiting for the server…',
     working: 'Processing the document…',
+    wait: 'Lavi starts as soon as it is your turn.',
+    stay: 'Lavi is working on it. The result appears here when it is done.',
     progress: (percent) => `Processing your document… ${percent}%`,
   },
   merge: {

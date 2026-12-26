@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ThemedImage } from '../../components/ThemedImage';
 import { useText } from '../../lib/i18n';
 import { useRetention } from '../tools/useTools';
-import { CHIBI } from './mascots';
+import { CHIBI } from '../../lib/mascots';
 
 export function AutoDelete() {
   const t = useText();

@@ -138,6 +138,7 @@ Editor content is written to the job workspace, not to the database. PDF passwor
 | `POST /api/jobs/{id}/process` | Start processing, with tool options and file order |
 | `GET /api/jobs/{id}/download/{file_id}` | Download |
 | `DELETE /api/jobs/{id}` | Cancel and delete a job |
+| `POST /api/chat` | Ask the AI assistant, if it is configured |
 | `GET /api/stats` | Anonymous usage of the last 7 days |
 | `POST /api/admin/login`, `/logout`, `/password`; `GET /api/admin/me` | Admin session |
 | `GET /api/admin/overview`, `/jobs`, `/errors`, `/activity` | Dashboard |

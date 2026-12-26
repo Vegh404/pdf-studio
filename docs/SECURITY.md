@@ -12,13 +12,15 @@ This page describes the limits that protect the server, the findings of the audi
 | `MAX_QUEUED_JOBS` | 200 | An endless queue |
 | `MIN_FREE_DISK_MB` | 2048 | A full disk taking the database down |
 | `ENGINE_MEMORY_MB` | 1024 | A document that expands in memory |
+| `ASSISTANT_DAILY_LIMIT` | 150 | Visitors using up the AI allowance |
 | `PROCESS_TIMEOUT_SECS`, `OCR_TIMEOUT_SECS` | 120, 600 | Documents that never finish |
 
-Fixed limits per visitor: 60 new jobs, 60 process requests, and 200 uploads per 10 minutes; 30 sign-in requests per 5 minutes; half of `MAX_CONCURRENT_UPLOADS` at the same time. A refused request returns `429`, with `Retry-After` when the waiting time is known.
+Fixed limits per visitor: 60 new jobs, 60 process requests, and 200 uploads per 10 minutes; 30 sign-in requests per 5 minutes; 20 AI questions per 12 hours; half of `MAX_CONCURRENT_UPLOADS` at the same time. A refused request returns `429`, with `Retry-After` when the waiting time is known.
 
 - **Visitors are recognized by IP address**, or by /64 network for IPv6. Addresses are only kept in memory and never logged or stored. People behind one shared address share the limits. The counters start over when the API restarts, and each API process counts separately.
 - **`TRUSTED_PROXIES` must match the reverse proxy.** `X-Forwarded-For` is ignored from any other address. If a proxy is missing from the list, all visitors count as one.
 - **Memory** is checked every 200 ms for each engine process, and the process is stopped when it is over the limit. Fast growth can exceed the limit briefly: the highest value measured was 1.4 GB at a limit of 1 GB. On Linux, a kernel limit 25% above the setting also applies, core dumps are disabled, and engines run at a lower priority.
+- **AI chat** is off unless a Cloudflare token is set. Only the question, up to two earlier messages, and general facts about the site are sent, never documents or addresses. Chats are not logged or stored here. Answers are shown as plain text, and the assistant has no access to files or the database.
 - **Plan memory** for `WORKER_CONCURRENCY` × `ENGINE_MEMORY_MB`, and multiply by `OCR_PARALLEL_PAGES` when OCR is used heavily.
 
 ## Findings
@@ -52,6 +54,7 @@ Fixed limits per visitor: 60 new jobs, 60 process requests, and 200 uploads per 
 
 ## Still open
 
+- **Outgoing connections:** the API container can reach the internet for the AI chat. Documents are opened in the worker, which cannot, but both share the document volume.
 - **Isolation:** engines run in a container without internet access, root, or a writable system, but as the same user as the worker. A vulnerability in LibreOffice or PDFium could still reach the database and the documents that are stored at that moment.
 - **HTTPS and HSTS** have to be set up on each server, see [DEPLOYMENT.md](DEPLOYMENT.md#3-domain-and-https).
 - **Distributed attacks** from many addresses need protection in front of the server.

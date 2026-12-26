@@ -170,6 +170,22 @@
       linear-gradient(var(--veil), var(--veil)),
       var(--sky) center / cover;
   }
+  /* Tanpa ini browser memakai bar bawaan yang tidak mengikuti tema. */
+  progress {
+    appearance: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--line);
+  }
+  progress::-webkit-progress-value {
+    background: var(--brand);
+  }
+  progress::-moz-progress-bar {
+    background: var(--brand);
+  }
   :focus-visible {
     outline: 3px solid var(--brand);
     outline-offset: 3px;

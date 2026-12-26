@@ -29,6 +29,8 @@ export interface Limits {
 export interface ToolList {
   tools: Tool[];
   limits: Limits;
+  /** Lavi bisa menjawab dengan AI. */
+  assistant: boolean;
 }
 
 /** Angka di dalam pesan error. */
@@ -203,6 +205,14 @@ export const apiSend = <T>(method: 'POST' | 'PUT', path: string, body: unknown) 
     headers: { 'content-type': 'application/json', 'accept-language': getLanguage() },
     body: JSON.stringify(body),
   });
+
+export interface ChatExchange {
+  question: string;
+  answer: string;
+}
+
+export const askAssistant = (question: string, history: ChatExchange[]) =>
+  apiSend<{ answer: string }>('POST', '/chat', { question, history });
 
 export const createJob = (tool: string) => apiSend<Job>('POST', '/jobs', { tool });
 

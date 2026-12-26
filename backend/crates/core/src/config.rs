@@ -20,6 +20,17 @@ pub enum LogFormat {
     Json,
 }
 
+/// Cloudflare Workers AI, untuk pertanyaan yang belum punya jawaban siap pakai.
+#[derive(Debug, Clone)]
+pub struct AssistantConfig {
+    pub api_url: String,
+    pub account_id: String,
+    pub token: Secret,
+    pub model: String,
+    /// Pertanyaan per hari dari semua pengunjung.
+    pub daily_limit: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub env: AppEnv,
@@ -67,6 +78,8 @@ pub struct Config {
     /// Menentukan pergantian hari di statistik.
     pub utc_offset_hours: i32,
     pub cors_allowed_origins: Vec<String>,
+    /// Kosong jika asisten tidak dinyalakan.
+    pub assistant: Option<AssistantConfig>,
     pub log_format: LogFormat,
     pub log_filter: String,
 }
@@ -132,6 +145,47 @@ impl<F: Fn(&str) -> Option<String>> Reader<F> {
         self.problems
             .push(format!("{key} harus salah satu dari: {}", names.join(", ")));
         default
+    }
+
+    fn assistant(&mut self, env: AppEnv) -> Option<AssistantConfig> {
+        let daily_limit = self.in_range("ASSISTANT_DAILY_LIMIT", 150, 1, 100_000);
+        let account_id = self.raw("CLOUDFLARE_ACCOUNT_ID");
+        let token = self.raw("CLOUDFLARE_API_TOKEN");
+        let api_url = self
+            .raw("CLOUDFLARE_API_URL")
+            .unwrap_or_else(|| "https://api.cloudflare.com/client/v4".into());
+        // Token tidak boleh terkirim tanpa enkripsi; http:// hanya untuk server tiruan di test.
+        if !api_url.starts_with("https://") && env == AppEnv::Production {
+            self.problems
+                .push("CLOUDFLARE_API_URL harus berupa URL https://".into());
+        }
+        let (account_id, token) = match (account_id, token) {
+            (None, None) => return None,
+            (Some(account_id), Some(token)) => (account_id, token),
+            _ => {
+                self.problems.push(
+                    "CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN harus diisi keduanya".into(),
+                );
+                return None;
+            }
+        };
+        if account_id.len() != 32 || !account_id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            self.problems
+                .push("CLOUDFLARE_ACCOUNT_ID harus 32 karakter heksadesimal".into());
+        }
+        if !token.bytes().all(|b| b.is_ascii_graphic()) {
+            self.problems
+                .push("CLOUDFLARE_API_TOKEN memiliki format yang salah".into());
+        }
+        Some(AssistantConfig {
+            api_url,
+            account_id,
+            token: Secret::new(token),
+            model: self
+                .raw("CLOUDFLARE_MODEL")
+                .unwrap_or_else(|| "@cf/aisingapore/gemma-sea-lion-v4-27b-it".into()),
+            daily_limit,
+        })
     }
 }
 
@@ -216,6 +270,7 @@ impl Config {
             }
         }
 
+        let assistant = r.assistant(env);
         let max_upload_mb: u64 = r.in_range("MAX_UPLOAD_MB", 50, 1, 1024);
         let max_job_mb: u64 = r.in_range("MAX_JOB_MB", 200, 1, 10_240);
         if max_job_mb < max_upload_mb {
@@ -283,6 +338,7 @@ impl Config {
             },
             utc_offset_hours: r.in_range("UTC_OFFSET_HOURS", 7, -12, 14),
             cors_allowed_origins,
+            assistant,
             log_format: r.choice(
                 "LOG_FORMAT",
                 LogFormat::Json,
@@ -374,6 +430,20 @@ mod tests {
         assert!(load(&[("TRUSTED_PROXIES", "nginx")]).is_err());
         assert!(load(&[("UPLOAD_QUOTA_MB", "199")]).is_err());
         assert!(load(&[("ENGINE_MEMORY_MB", "8")]).is_err());
+    }
+
+    #[test]
+    fn assistant_needs_both_credentials() {
+        const ACCOUNT: (&str, &str) = ("CLOUDFLARE_ACCOUNT_ID", "0123456789abcdef0123456789abcdef");
+        const TOKEN: (&str, &str) = ("CLOUDFLARE_API_TOKEN", "k3y");
+        assert!(load(&[]).unwrap().assistant.is_none());
+        assert!(load(&[ACCOUNT]).is_err());
+        assert!(load(&[TOKEN]).is_err());
+        assert!(load(&[("CLOUDFLARE_ACCOUNT_ID", "../x"), TOKEN]).is_err());
+        assert!(load(&[ACCOUNT, TOKEN, ("CLOUDFLARE_API_URL", "http://a.id")]).is_err());
+        let config = load(&[ACCOUNT, TOKEN]).unwrap();
+        assert!(!format!("{config:?}").contains("k3y"));
+        assert_eq!(config.assistant.unwrap().daily_limit, 150);
     }
 
     #[test]

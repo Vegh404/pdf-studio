@@ -7,7 +7,7 @@ import pdf from '../../assets/icons/file-pdf.svg';
 import ppt from '../../assets/icons/file-ppt.svg';
 import xls from '../../assets/icons/file-xls.svg';
 import { ThemedImage } from '../../components/ThemedImage';
-import { HERO } from './mascots';
+import { HERO } from '../../lib/mascots';
 import { useText } from '../../lib/i18n';
 
 const FLOATING = [
