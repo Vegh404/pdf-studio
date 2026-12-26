@@ -195,6 +195,42 @@ pub static TOOLS: &[Tool] = &[
         Available,
     ),
     tool(
+        "sign",
+        text("Tanda Tangan PDF", "Sign PDF"),
+        text(
+            "Gambar tanda tangan Anda lalu taruh di halaman.",
+            "Draw your signature and place it on the page.",
+        ),
+        Edit,
+        &[Pdf],
+        false,
+        Available,
+    ),
+    tool(
+        "watermark",
+        text("Watermark PDF", "Watermark PDF"),
+        text(
+            "Beri tulisan samar di setiap halaman.",
+            "Put faint text across every page.",
+        ),
+        Edit,
+        &[Pdf],
+        false,
+        Available,
+    ),
+    tool(
+        "page-numbers",
+        text("Nomor Halaman", "Page Numbers"),
+        text(
+            "Tambahkan nomor di posisi pilihan Anda.",
+            "Add numbers in the position you choose.",
+        ),
+        Edit,
+        &[Pdf],
+        false,
+        Available,
+    ),
+    tool(
         "ocr",
         text("OCR", "OCR"),
         text(

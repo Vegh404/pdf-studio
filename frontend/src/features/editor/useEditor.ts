@@ -5,6 +5,9 @@ import type { Size } from './geometry';
 import { useHistory } from './history';
 import { newDraft, toPages, unsupportedCharacters, usedAssets, usedFonts } from './model';
 
+/** `sign` memakai editor yang sama dengan alat yang lebih sedikit. */
+export type EditorMode = 'edit' | 'sign';
+
 export interface Picture extends Size {
   file: File;
   url: string;
@@ -14,7 +17,12 @@ export interface Picture extends Size {
  * Isi editan hanya ada di memori halaman ini, sampai disimpan ke PDF.
  * `completed` adalah permintaan terakhir yang hasilnya sudah jadi di server.
  */
-export function useEditor(sizes: Size[], jobId: string, completed: ProcessOptions | null) {
+export function useEditor(
+  tool: EditorMode,
+  sizes: Size[],
+  jobId: string,
+  completed: ProcessOptions | null,
+) {
   const [initial] = useState(() => newDraft(sizes));
   const history = useHistory(initial);
   const draft = history.present;
@@ -66,13 +74,15 @@ export function useEditor(sizes: Size[], jobId: string, completed: ProcessOption
       uploaded.current.set(id, file.id);
     }
     const options: ProcessOptions = {
-      tool: 'edit',
+      tool,
       pages: toPages(draft, fonts, uploaded.current),
     };
     setSent({ draft, options });
     return options;
   };
 
+  // PDF tanpa tanda tangan tidak boleh keluar sebagai hasil penandatanganan.
+  const filled = tool === 'edit' || draft.sheets.some(({ items }) => items.length > 0);
   const fontsReady = usedFonts(draft).every((id) => fonts[id]);
   return {
     ...history,
@@ -85,7 +95,7 @@ export function useEditor(sizes: Size[], jobId: string, completed: ProcessOption
     unsupported,
     changed: draft !== initial,
     unsaved,
-    ready: draft !== initial && fontsReady && unsupported.length === 0,
+    ready: draft !== initial && filled && fontsReady && unsupported.length === 0,
     save,
   };
 }

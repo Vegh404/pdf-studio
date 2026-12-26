@@ -99,6 +99,17 @@ pub enum ProcessOptions {
         /// Halaman yang dipertahankan, dalam urutan aslinya.
         pages: Vec<PageEdit>,
     },
+    /// Isinya sama dengan `edit`; yang berbeda hanya halaman tool dan nama hasilnya.
+    Sign {
+        pages: Vec<PageEdit>,
+    },
+    Watermark {
+        pages: Vec<PageEdit>,
+    },
+    #[serde(rename = "page-numbers")]
+    PageNumbers {
+        pages: Vec<PageEdit>,
+    },
     Ocr {
         /// Kode bahasa Tesseract yang terpasang, misalnya `ind` dan `eng`.
         languages: Vec<String>,
@@ -211,6 +222,9 @@ impl ProcessOptions {
             Self::ImageToPdf { .. } => "image-to-pdf",
             Self::PdfToImage { .. } => "pdf-to-image",
             Self::Edit { .. } => "edit",
+            Self::Sign { .. } => "sign",
+            Self::Watermark { .. } => "watermark",
+            Self::PageNumbers { .. } => "page-numbers",
             Self::Ocr { .. } => "ocr",
             Self::Repair {} => "repair",
             Self::Lock { .. } => "lock",
@@ -226,13 +240,26 @@ impl ProcessOptions {
         }
     }
 
+    /// Isi yang ditambahkan ke halaman, untuk tool yang memakai mesin editor.
+    pub fn page_edits(&self) -> Option<&[PageEdit]> {
+        match self {
+            Self::Edit { pages }
+            | Self::Sign { pages }
+            | Self::Watermark { pages }
+            | Self::PageNumbers { pages } => Some(pages),
+            _ => None,
+        }
+    }
+
     /// Bagian yang tidak boleh masuk database, dan opsi tanpa bagian itu.
     pub fn split_private(&self) -> Result<(Option<Vec<u8>>, Self), serde_json::Error> {
+        let pages = Vec::new();
+        let content = self.page_edits().map(serde_json::to_vec).transpose()?;
         Ok(match self {
-            Self::Edit { pages } => (
-                Some(serde_json::to_vec(pages)?),
-                Self::Edit { pages: Vec::new() },
-            ),
+            Self::Edit { .. } => (content, Self::Edit { pages }),
+            Self::Sign { .. } => (content, Self::Sign { pages }),
+            Self::Watermark { .. } => (content, Self::Watermark { pages }),
+            Self::PageNumbers { .. } => (content, Self::PageNumbers { pages }),
             Self::Lock { password } => (
                 Some(serde_json::to_vec(password)?),
                 Self::Lock {
@@ -297,7 +324,10 @@ impl ProcessOptions {
                     check_ranges(ranges, max_pages)?;
                 }
             }
-            Self::Edit { pages } => edit::validate(pages, max_pages)?,
+            Self::Edit { pages }
+            | Self::Sign { pages }
+            | Self::Watermark { pages }
+            | Self::PageNumbers { pages } => edit::validate(pages, max_pages)?,
             Self::Ocr { languages } => {
                 // Kode ini menjadi argumen program dan nama file, jadi bentuknya dibatasi ketat.
                 let safe = |code: &String| {
@@ -488,6 +518,9 @@ mod tests {
                 ranges: vec![],
             },
             ProcessOptions::Edit { pages: vec![] },
+            ProcessOptions::Sign { pages: vec![] },
+            ProcessOptions::Watermark { pages: vec![] },
+            ProcessOptions::PageNumbers { pages: vec![] },
             ProcessOptions::Ocr {
                 languages: vec!["ind".into()],
             },
@@ -524,6 +557,30 @@ mod tests {
         assert_eq!(private.unwrap(), b"\"rahasia\"");
         assert!(!serde_json::to_string(&public).unwrap().contains("rahasia"));
         assert!(!format!("{options:?}").contains("rahasia"));
+    }
+
+    /// Tulisan di watermark dan gambar tanda tangan tidak boleh tersimpan di database.
+    #[test]
+    fn added_content_is_kept_out_of_the_database() {
+        for tool in ["edit", "sign", "watermark", "page-numbers"] {
+            let object = json!({"type": "text", "x": 0, "y": 0, "text": "rahasia", "size": 9,
+                "color": "#000000"});
+            let options: ProcessOptions = serde_json::from_value(
+                json!({"tool": tool, "pages": [{"page": 1, "objects": [object]}]}),
+            )
+            .unwrap();
+            assert!(options.validate(10).is_ok());
+            let (private, public) = options.split_private().unwrap();
+            assert!(
+                String::from_utf8(private.unwrap())
+                    .unwrap()
+                    .contains("rahasia")
+            );
+            assert_eq!(
+                serde_json::to_value(public).unwrap(),
+                json!({"tool": tool, "pages": []})
+            );
+        }
     }
 
     #[test]

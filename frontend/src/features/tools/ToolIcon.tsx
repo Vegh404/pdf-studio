@@ -1,7 +1,9 @@
 import {
+  Droplets,
   FileImage,
   FileSpreadsheet,
   FileText,
+  Hash,
   Images,
   LayoutGrid,
   Lock,
@@ -12,6 +14,7 @@ import {
   Wrench,
   ScanText,
   Shrink,
+  Signature,
   Split,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +33,9 @@ const ICONS: Record<string, LucideIcon> = {
   'image-to-pdf': Images,
   'pdf-to-image': FileImage,
   edit: PenLine,
+  sign: Signature,
+  watermark: Droplets,
+  'page-numbers': Hash,
   ocr: ScanText,
   repair: Wrench,
   lock: Lock,

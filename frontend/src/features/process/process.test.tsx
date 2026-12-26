@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../lib/api';
 import { setLanguage } from '../../lib/i18n';
+import type * as FontModule from '../editor/fonts';
 import { UploadPanel } from '../upload/UploadPanel';
 
 vi.mock('../../lib/api', async (original) => ({
@@ -12,7 +13,23 @@ vi.mock('../../lib/api', async (original) => ({
   startProcess: vi.fn(),
 }));
 // PDF.js membutuhkan kanvas dan web worker yang tidak ada di jsdom.
-const PDF = { numPages: 4 };
+const PDF = {
+  numPages: 4,
+  getPage: () => Promise.resolve({ getViewport: () => ({ width: 600, height: 800 }) }),
+};
+vi.mock('../editor/fonts', async (original) => {
+  const fonts = await original<typeof FontModule>();
+  const letters = new Map(Array.from({ length: 95 }, (_, index) => [index + 32, 0.5]));
+  const metrics = new fonts.FontMetrics(letters);
+  return {
+    ...fonts,
+    useFonts: () => ({
+      fonts: { sans: metrics, 'sans-bold': metrics },
+      failed: false,
+      retry: () => undefined,
+    }),
+  };
+});
 const opened = vi.hoisted(() => ({ restricted: false }));
 vi.mock('../pdf/usePdf', () => ({
   usePdf: (source: unknown) => ({ document: source ? PDF : null, error: null, ...opened }),
@@ -129,6 +146,40 @@ describe('proses', () => {
     await open('edit');
     expect(screen.getByText(/dibatasi pemiliknya/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /editor/i })).not.toBeInTheDocument();
+  });
+
+  it('memasang watermark di semua halaman', async () => {
+    await open('watermark');
+    const input = await screen.findByLabelText('Isi teks');
+    fireEvent.change(input, { target: { value: '  ' } });
+    expect(screen.getByRole('button', { name: 'Pasang watermark' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: '你' } });
+    expect(screen.getByText(/belum didukung font editor: 你/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pasang watermark' })).toBeDisabled();
+    click('DRAF');
+    click('Pasang watermark');
+    const options = await sent();
+    expect(options).toMatchObject({ tool: 'watermark' });
+    expect(options).toHaveProperty('pages.length', 4);
+    expect(options).toHaveProperty('pages.3.objects.0.text', 'DRAF');
+  });
+
+  it('memberi nomor mulai dari halaman kedua', async () => {
+    await open('page-numbers');
+    fireEvent.click(await screen.findByLabelText('Lewati halaman pertama (sampul)'));
+    fireEvent.change(screen.getByLabelText('Mulai dari'), { target: { value: '5' } });
+    click('Pasang nomor halaman');
+    const options = await sent();
+    expect(options).toMatchObject({ tool: 'page-numbers' });
+    expect(options).toHaveProperty('pages.0.objects', []);
+    expect(options).toHaveProperty('pages.1.objects.0.text', '5');
+    expect(options).toHaveProperty('pages.3.objects.0.text', '7');
+  });
+
+  it('menawarkan tanda tangan dengan keterangan bahwa itu gambar', async () => {
+    await open('sign');
+    expect(await screen.findByRole('button', { name: 'Buat tanda tangan' })).toBeEnabled();
+    expect(screen.getByText(/bukan tanda tangan digital bersertifikat/)).toBeInTheDocument();
   });
 
   it('memvalidasi rentang sebelum memisah', async () => {

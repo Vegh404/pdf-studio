@@ -148,7 +148,22 @@ impl Work<'_> {
             | ProcessOptions::Ocr { .. } => unreachable!("ditangani di atas"),
             ProcessOptions::Split { by } => self.split(input, &by).await,
             ProcessOptions::Organize { pages } => self.organize(input, &pages).await,
-            ProcessOptions::Edit { .. } => self.edit(task, input).await,
+            ProcessOptions::Edit { .. } => {
+                let name = self.named(input, "diedit", "edited");
+                self.edit(task, input, name).await
+            }
+            ProcessOptions::Sign { .. } => {
+                let name = self.named(input, "ditandatangani", "signed");
+                self.edit(task, input, name).await
+            }
+            ProcessOptions::Watermark { .. } => {
+                let name = self.named(input, "watermark", "watermark");
+                self.edit(task, input, name).await
+            }
+            ProcessOptions::PageNumbers { .. } => {
+                let name = self.named(input, "bernomor", "numbered");
+                self.edit(task, input, name).await
+            }
             ProcessOptions::Compress { preset } => self.compress(input, preset).await,
             ProcessOptions::Lock { .. } => self.lock(task, input).await,
         }
@@ -523,7 +538,12 @@ impl Work<'_> {
     }
 
     /// Isi editan dan gambarnya diambil dari workspace, bukan dari opsi task.
-    async fn edit(&self, task: &TaskRow, input: &Input) -> Result<Vec<Output>, AppError> {
+    async fn edit(
+        &self,
+        task: &TaskRow,
+        input: &Input,
+        name: String,
+    ) -> Result<Vec<Output>, AppError> {
         let materials = {
             let mut connection = self.pool.acquire().await?;
             jobs::materials(&mut connection, task.job_id).await?
@@ -575,7 +595,7 @@ impl Work<'_> {
         let path = self.arrange(source, input.pages, &picks).await?;
         self.verified(vec![Part {
             path,
-            name: self.named(input, "diedit", "edited"),
+            name,
             pages: picks.len() as u32,
         }])
         .await

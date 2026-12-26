@@ -27,10 +27,8 @@ import {
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api';
 import { useText, type Dictionary, type Message } from '../../lib/i18n';
-import { PageCanvas } from '../pdf/PageCanvas';
 import type { PdfDocument } from '../pdf/pdf';
 import { formatSize } from '../upload/files';
-import type { Fonts } from './fonts';
 import {
   add,
   centerOf,
@@ -53,20 +51,21 @@ import {
 import { markArea, readRuns, runsWithin, type TextRun } from './marks';
 import {
   cleanText,
+  NEW_NUMBERING,
+  NEW_WATERMARK,
   uprightAngle,
+  placeOn,
   visibleArea,
-  type Draft,
+  type ImageItem,
   type Item,
   type MarkKind,
-  type Numbering,
   type Sheet,
   type TextItem,
-  type Watermark,
 } from './model';
-import { PageLayer, type Pictures } from './Shapes';
+import { SheetPreview, type SheetPreviewProps } from './SheetPreview';
 import { SignatureDialog } from './SignatureDialog';
 import { Stage, type Gesture } from './Stage';
-import type { Editor } from './useEditor';
+import type { Editor, EditorMode } from './useEditor';
 
 const TOOLS = {
   select: MousePointer2,
@@ -83,6 +82,11 @@ const TOOLS = {
   numbers: Hash,
 } satisfies Record<string, LucideIcon>;
 export type EditorTool = keyof typeof TOOLS;
+
+const MODES: Record<EditorMode, EditorTool[]> = {
+  edit: Object.keys(TOOLS) as EditorTool[],
+  sign: ['select', 'signature', 'text'],
+};
 
 const GESTURES: Partial<Record<EditorTool, Gesture>> = {
   text: 'point',
@@ -102,21 +106,6 @@ const MIN_CROP = 10;
 const A4_WIDTH = 595;
 const NEW_TEXT_SIZE = 16;
 const NEW_TEXT = { font: 'sans', bold: false, color: '#111a36', opacity: 1 } as const;
-const NEW_WATERMARK: Watermark = {
-  text: '',
-  size: 72,
-  bold: true,
-  color: '#d43a2a',
-  opacity: 0.2,
-  diagonal: true,
-};
-const NEW_NUMBERING: Numbering = {
-  place: 'bottom-center',
-  start: 1,
-  withTotal: false,
-  size: 11,
-  color: '#111a36',
-};
 const NEW_COLORS = {
   highlight: '#ffe14d',
   underline: '#d43a2a',
@@ -149,44 +138,12 @@ function IconButton(props: {
   );
 }
 
-interface ThumbProps {
-  pdf: PdfDocument;
-  draft: Draft;
-  index: number;
-  fonts: Fonts;
-  pictures: Pictures;
-  label: string;
-}
-
 const THUMB = { width: 72, height: 84 };
 
 /** Dokumen bisa ratusan halaman, jadi hanya halaman yang berubah yang digambar ulang. */
 const Thumb = memo(
-  function Thumb({ pdf, draft, index, fonts, pictures, label }: ThumbProps) {
-    const sheet = draft.sheets[index];
-    if (!sheet) return null;
-    const { width, height } = turnedSize(sheet.size, sheet.rotate);
-    const scale = Math.min(THUMB.width / width, THUMB.height / height);
-    return (
-      <span className="relative grid place-items-center">
-        <PageCanvas
-          document={pdf}
-          page={sheet.page}
-          rotate={sheet.rotate}
-          {...THUMB}
-          label={label}
-        />
-        <PageLayer
-          aria-hidden
-          draft={draft}
-          index={index}
-          fonts={fonts}
-          pictures={pictures}
-          className="pointer-events-none absolute"
-          style={{ width: width * scale, height: height * scale }}
-        />
-      </span>
-    );
+  function Thumb(props: Omit<SheetPreviewProps, 'width' | 'height'>) {
+    return <SheetPreview {...props} {...THUMB} />;
   },
   (a, b) =>
     a.pdf === b.pdf &&
@@ -201,6 +158,7 @@ const Thumb = memo(
 );
 
 interface Props {
+  mode: EditorMode;
   name: string;
   pdf: PdfDocument;
   editor: Editor;
@@ -212,7 +170,7 @@ interface Props {
 }
 
 export function EditorDialog(props: Props) {
-  const { name, pdf, editor, maxImageBytes, saving, error, onSave, onClose } = props;
+  const { mode, name, pdf, editor, maxImageBytes, saving, error, onSave, onClose } = props;
   const { draft, change, fonts, pictures } = editor;
   const t = useText();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -227,6 +185,7 @@ export function EditorDialog(props: Props) {
   const [colors, setColors] = useState(NEW_COLORS);
   const [penWidth, setPenWidth] = useState(2.5);
   const [signing, setSigning] = useState(false);
+  const [signFirst] = useState(mode === 'sign' && !editor.changed);
   const [notice, setNotice] = useState<Message | null>(null);
   const runs = useRef(new Map<number, Promise<TextRun[]>>());
 
@@ -237,7 +196,11 @@ export function EditorDialog(props: Props) {
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
+    if (!signFirst) return;
+    // Dialog kedua harus dibuka setelah editor, supaya tampil di atasnya.
+    const frame = requestAnimationFrame(() => setSigning(true));
+    return () => cancelAnimationFrame(frame);
+  }, [signFirst]);
 
   useEffect(() => {
     const element = stage.current;
@@ -397,6 +360,19 @@ export function EditorDialog(props: Props) {
       }),
     }));
 
+  /** Salinan lama gambar yang sama diganti, jadi aman ditekan lagi setelah digeser. */
+  const copyToAll = (item: ImageItem) =>
+    change((current) => ({
+      ...current,
+      sheets: current.sheets.map((one) => {
+        if (one.page === sheet.page) return one;
+        const others = one.items.filter(
+          (other) => other.type !== 'image' || other.asset !== item.asset,
+        );
+        return { ...one, items: [...others, placeOn(item, sheet.size, one.size)] };
+      }),
+    }));
+
   const rotate = (degrees: number) =>
     changeSheet((current) => ({ ...current, rotate: quarter(current.rotate + degrees) }));
   const removePage = () => {
@@ -433,7 +409,11 @@ export function EditorDialog(props: Props) {
       return (
         <>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className={strong}>{t.editor.item[chosen.type]}</h3>
+            <h3 className={strong}>
+              {mode === 'sign' && chosen.type === 'image'
+                ? t.editor.tools.signature
+                : t.editor.item[chosen.type]}
+            </h3>
             <button
               type="button"
               onClick={() => removeItem(chosen.id)}
@@ -453,6 +433,11 @@ export function EditorDialog(props: Props) {
               )
             }
           />
+          {mode === 'sign' && chosen.type === 'image' && count > 1 && (
+            <button type="button" onClick={() => copyToAll(chosen)} className={link}>
+              {t.editor.applyAll}
+            </button>
+          )}
           {chosen.type === 'cover' && <p className="mt-3 text-muted">{t.editor.help.cover}</p>}
         </>
       );
@@ -485,7 +470,7 @@ export function EditorDialog(props: Props) {
           <div className="flex flex-wrap gap-x-5">
             {count > 1 && (
               <button type="button" onClick={cropAll} className={link}>
-                {t.editor.cropAll}
+                {t.editor.applyAll}
               </button>
             )}
             <button
@@ -577,7 +562,7 @@ export function EditorDialog(props: Props) {
           aria-label={t.editor.toolbar}
           className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-line bg-surface px-2 py-1 lg:justify-center"
         >
-          {(Object.keys(TOOLS) as EditorTool[]).map((id) => {
+          {MODES[mode].map((id) => {
             const Icon = TOOLS[id];
             return (
               <IconButton
@@ -590,16 +575,20 @@ export function EditorDialog(props: Props) {
               </IconButton>
             );
           })}
-          <span aria-hidden className="mx-1 w-px shrink-0 bg-line" />
-          <IconButton label={t.editor.rotateLeft} onClick={() => rotate(-90)}>
-            <RotateCcw size={20} aria-hidden />
-          </IconButton>
-          <IconButton label={t.editor.rotateRight} onClick={() => rotate(90)}>
-            <RotateCw size={20} aria-hidden />
-          </IconButton>
-          <IconButton label={t.editor.removePage} disabled={count === 1} onClick={removePage}>
-            <Trash2 size={20} aria-hidden />
-          </IconButton>
+          {mode === 'edit' && (
+            <>
+              <span aria-hidden className="mx-1 w-px shrink-0 bg-line" />
+              <IconButton label={t.editor.rotateLeft} onClick={() => rotate(-90)}>
+                <RotateCcw size={20} aria-hidden />
+              </IconButton>
+              <IconButton label={t.editor.rotateRight} onClick={() => rotate(90)}>
+                <RotateCw size={20} aria-hidden />
+              </IconButton>
+              <IconButton label={t.editor.removePage} disabled={count === 1} onClick={removePage}>
+                <Trash2 size={20} aria-hidden />
+              </IconButton>
+            </>
+          )}
         </div>
 
         {(problem || editor.fontsFailed) && (

@@ -37,6 +37,14 @@ Pages that are left out are deleted. Highlights, underlines, strikethroughs, and
 
 The edits are written to the job workspace, not to the database, and expire together with the other files.
 
+### Sign, watermark, and page numbers
+
+These three tools use the same engine and the same `pages` payload, with `sign`, `watermark`, or `page-numbers` as the tool. Only the page in the browser and the name of the result differ.
+
+- **Sign** opens the editor with only the signature and text tools. A signature can be copied to all pages. Pictures are accepted for `edit` and `sign` jobs only.
+- **Watermark** and **page numbers** show a form with a live preview. The first page can be skipped when numbering, for documents with a cover; the next page then gets the first number.
+- A watermark is ordinary page content. It labels a document but does not protect it.
+
 ### Limits
 
 - **Cover boxes and cropping only hide content.** It can still be extracted from the file, so neither is a way to remove confidential data.

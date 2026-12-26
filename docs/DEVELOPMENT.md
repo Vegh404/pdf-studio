@@ -70,6 +70,7 @@ File content, extension, and Content-Type must agree. After expiry every job end
 | Images to PDF | `{"tool":"image-to-pdf","file_ids":["…"],"page_size":"fit"}`; other size: `a4` |
 | PDF to images | `{"tool":"pdf-to-image","format":"jpeg","dpi":150,"ranges":[]}`; other format: `png`. Empty `ranges` means all pages. |
 | Edit | See [EDITOR_AND_OCR.md](EDITOR_AND_OCR.md#request) |
+| Sign, watermark, page numbers | Same as edit, with `sign`, `watermark`, or `page-numbers` as the tool |
 | OCR | `{"tool":"ocr","languages":["ind","eng"]}` |
 | Repair | `{"tool":"repair"}` |
 | Lock, unlock | `{"tool":"lock","password":"…"}`, `{"tool":"unlock","password":"…"}` |

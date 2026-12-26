@@ -183,6 +183,9 @@ export const en: Dictionary = {
       organize: 'Organize Pages',
       compress: 'Compress PDF',
       edit: 'Edit PDF',
+      sign: 'Sign PDF',
+      watermark: 'Watermark PDF',
+      'page-numbers': 'Page Numbers',
       ocr: 'OCR',
       repair: 'Repair PDF',
       lock: 'Lock PDF',
@@ -276,6 +279,21 @@ export const en: Dictionary = {
         question: 'What can I edit in a PDF?',
         answer: () =>
           'You can add text, images, signatures, highlights, watermarks, and page numbers. The original text cannot be retyped, but you can cover it with a box and write new text on top.',
+      },
+      sign: {
+        question: 'Can I sign a PDF?',
+        answer: () =>
+          'Yes! Open Sign PDF, draw your signature with a finger or mouse, and drag it into place. You can also use a picture of it. It is only a picture though, not a certified digital signature.',
+      },
+      watermark: {
+        question: 'How do I add a watermark?',
+        answer: () =>
+          'Use Watermark PDF! Type the text, set the color and opacity, and it goes on every page. Removing a watermark that is already there is not possible yet.',
+      },
+      numbers: {
+        question: 'Can I add page numbers?',
+        answer: () =>
+          'Yes! Open Page Numbers, pick a position, and choose the first number. You can skip the cover too.',
       },
       ocr: {
         question: 'What about scanned PDFs?',
@@ -704,7 +722,7 @@ export const en: Dictionary = {
     rotateLeft: 'Rotate page left',
     rotateRight: 'Rotate page right',
     removePage: 'Delete this page',
-    cropAll: 'Apply to all pages',
+    applyAll: 'Apply to all pages',
     cropRemove: 'Remove crop',
     numbersAdd: 'Add page numbers',
     numbersRemove: 'Remove page numbers',
@@ -721,6 +739,7 @@ export const en: Dictionary = {
       place: 'Position',
       start: 'Start from',
       withTotal: 'Include the page count',
+      skipFirst: 'Skip the first page (cover)',
     },
     fonts: { sans: 'Sans (like Arial)', serif: 'Serif (like Times)', mono: 'Typewriter' },
     places: {
@@ -746,6 +765,34 @@ export const en: Dictionary = {
     unsupported: (characters) =>
       `The editor fonts do not support these characters: ${characters}. Remove them before saving.`,
     fontsFailed: 'The editor fonts could not be loaded.',
+  },
+  sign: {
+    intro: 'Place your signature on the PDF',
+    notes: [
+      'The result is a picture of a signature, not a certified digital signature.',
+      'The picture is sent to the server only when you save, and is deleted automatically with the document.',
+      'If this PDF already has a digital signature, that signature becomes invalid.',
+      'Form fields and comments on signed pages become a fixed part of the page.',
+    ],
+    open: 'Create signature',
+    resume: 'Continue',
+  },
+  watermark: {
+    examples: ['CONFIDENTIAL', 'DRAFT', 'COPY'],
+    examplesLabel: 'Example text',
+    notes: [
+      'Text that is too long shrinks to fit the page.',
+      'A watermark labels the document but does not protect it. Someone with a PDF editor can still remove it.',
+      'Form fields and comments become a fixed part of their page.',
+    ],
+    run: 'Add watermark',
+  },
+  pageNumbers: {
+    notes: [
+      'Numbers are written on top of the page. If the pages already have numbers, pick another position so they do not overlap.',
+      'Form fields and comments on numbered pages become a fixed part of the page.',
+    ],
+    run: 'Add page numbers',
   },
   ocr: {
     languages: 'Document language',

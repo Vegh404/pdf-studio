@@ -249,6 +249,11 @@ export function NumberingFields(props: { value: Numbering; onChange: (value: Num
         value={value.withTotal}
         onChange={(withTotal) => onChange({ ...value, withTotal })}
       />
+      <Check
+        label={editor.fields.skipFirst}
+        value={value.skipFirst}
+        onChange={(skipFirst) => onChange({ ...value, skipFirst })}
+      />
     </div>
   );
 }

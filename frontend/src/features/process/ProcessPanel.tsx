@@ -5,7 +5,7 @@ import type { PdfDocument, PdfSource } from '../pdf/pdf';
 import { usePdf } from '../pdf/usePdf';
 import type { UploadItem } from '../upload/useUploadJob';
 import { CompressOptions } from './CompressOptions';
-import { EditOptions } from './EditOptions';
+import { EditOptions, SignOptions } from './EditOptions';
 import { ImagesToPdf, PdfToImages } from './ImageOptions';
 import { OcrOptions } from './OcrOptions';
 import {
@@ -21,6 +21,7 @@ import { RepairOptions } from './RepairOptions';
 import { RunButton } from './RunButton';
 import { Working } from './Working';
 import { SplitOptions } from './SplitOptions';
+import { PageNumberOptions, WatermarkOptions } from './StampOptions';
 
 export interface OptionsProps {
   pdf: PdfDocument | null;
@@ -41,6 +42,9 @@ const FORMS: Record<string, ComponentType<OptionsProps>> = {
   'pdf-to-pptx': PdfToPowerPoint,
   'pdf-to-image': PdfToImages,
   edit: EditOptions,
+  sign: SignOptions,
+  watermark: WatermarkOptions,
+  'page-numbers': PageNumberOptions,
   lock: LockOptions,
 };
 

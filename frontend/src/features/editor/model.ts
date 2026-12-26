@@ -96,9 +96,28 @@ export interface Numbering {
   place: NumberPlace;
   start: number;
   withTotal: boolean;
+  /** Halaman sampul tidak diberi nomor, dan halaman sesudahnya menjadi nomor pertama. */
+  skipFirst: boolean;
   size: number;
   color: string;
 }
+
+export const NEW_WATERMARK: Watermark = {
+  text: '',
+  size: 72,
+  bold: true,
+  color: '#d43a2a',
+  opacity: 0.2,
+  diagonal: true,
+};
+export const NEW_NUMBERING: Numbering = {
+  place: 'bottom-center',
+  start: 1,
+  withTotal: false,
+  skipFirst: false,
+  size: 11,
+  color: '#111a36',
+};
 
 export interface Draft {
   sheets: Sheet[];
@@ -117,6 +136,22 @@ export const newDraft = (sizes: Size[]): Draft => ({
   watermark: null,
   numbering: null,
 });
+
+/** Salinan gambar di halaman lain, di posisi yang sebanding dan tidak keluar dari halamannya. */
+export function placeOn(item: ImageItem, from: Size, to: Size): ImageItem {
+  const fit = Math.min(1, to.width / item.width, to.height / item.height);
+  const [width, height] = [item.width * fit, item.height * fit];
+  const along = (start: number, side: number, old: number, room: number, next: number) =>
+    old > side ? Math.min(Math.max(start / (old - side), 0), 1) * (room - next) : 0;
+  return {
+    ...item,
+    id: crypto.randomUUID(),
+    width,
+    height,
+    x: along(item.x, item.width, from.width, to.width, width),
+    y: along(item.y, item.height, from.height, to.height, height),
+  };
+}
 
 /** Bagian halaman yang tetap terlihat setelah crop, di ruang dasar. */
 export const visibleArea = ({ crop, size }: Sheet): Area => crop ?? { x: 0, y: 0, ...size };
@@ -247,9 +282,13 @@ export function pageStamps(draft: Draft, index: number, fonts: Fonts): TextItem[
   const sheet = draft.sheets[index];
   if (!sheet) return [];
   const { watermark, numbering, sheets } = draft;
+  // Dokumen satu halaman tidak punya sampul.
+  const skipped = numbering?.skipFirst && sheets.length > 1 ? 1 : 0;
   return [
     ...(watermark?.text.trim() ? [watermarkItem(sheet, watermark, fonts)] : []),
-    ...(numbering ? [numberItem(sheet, index, sheets.length, numbering, fonts)] : []),
+    ...(numbering && index >= skipped
+      ? [numberItem(sheet, index - skipped, sheets.length - skipped, numbering, fonts)]
+      : []),
   ];
 }
 

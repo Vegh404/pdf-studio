@@ -24,7 +24,8 @@ use crate::{
     storage::{JobStorage, ReceivedFile, StoredFile},
 };
 
-const EDITOR: &str = "edit";
+/// Tool yang menerima gambar tambahan.
+const WITH_PICTURES: &[&str] = &["edit", "sign"];
 const IMAGES: &[FileFormat] = &[FileFormat::Jpeg, FileFormat::Png];
 const MAX_EDITOR_IMAGES: u32 = 50;
 
@@ -108,7 +109,7 @@ pub async fn add_file(
     let size = upload.size();
     let (accepted, role, max) = match purpose {
         Purpose::Input => (tool.accepts, repo::Role::Input, max_files(tool, config)),
-        Purpose::EditorImage if tool.id == EDITOR => {
+        Purpose::EditorImage if WITH_PICTURES.contains(&tool.id) => {
             (IMAGES, repo::Role::Intermediate, MAX_EDITOR_IMAGES)
         }
         Purpose::EditorImage => return Err(AppError::NotFound),
@@ -245,7 +246,7 @@ pub async fn start(
         return Err(AppError::Busy);
     }
     let replaced = repo::delete_results(&mut tx, job_id).await?;
-    if let ProcessOptions::Edit { pages } = options {
+    if let Some(pages) = options.page_edits() {
         check_images(&mut tx, job_id, pages).await?;
     }
     let (private, public) = options

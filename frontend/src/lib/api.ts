@@ -128,7 +128,7 @@ export interface PageEdit {
 }
 
 export type ProcessOptions =
-  | { tool: 'edit'; pages: PageEdit[] }
+  | { tool: 'edit' | 'sign' | 'watermark' | 'page-numbers'; pages: PageEdit[] }
   | { tool: 'repair' }
   | { tool: 'lock' | 'unlock'; password: string }
   | { tool: 'ocr'; languages: string[] }

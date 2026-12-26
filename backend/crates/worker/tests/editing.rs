@@ -512,6 +512,34 @@ async fn a_page_listed_twice_is_edited_once(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn signing_marking_and_numbering_use_the_same_engine(pool: PgPool) {
+    let lab = Lab::new(pool, &[]).await;
+    for (tool, name) in [
+        ("sign", "surat-ditandatangani.pdf"),
+        ("watermark", "surat-watermark.pdf"),
+        ("page-numbers", "surat-bernomor.pdf"),
+    ] {
+        let (job, _) = lab.job(tool, &[("surat.pdf", &numbered("H", 2))]).await;
+        let object = if tool == "sign" {
+            let id = upload_image(&lab, &job, &png(4, 4, [255, 0, 0, 255]))
+                .await
+                .unwrap();
+            json!({"type": "image", "x": 20, "y": 30, "width": 40, "height": 40, "file_id": id})
+        } else {
+            json!({"type": "text", "x": 20, "y": 30, "text": "HHH", "size": 40, "color": "#ff0000"})
+        };
+        let pages = json!([{"page": 1}, {"page": 2, "objects": [object]}]);
+        let results = lab
+            .process(&job, json!({"tool": tool, "pages": pages}))
+            .await;
+        assert_eq!(results[0].0.original_name, name);
+        assert_eq!(results[0].0.page_count, Some(2));
+        assert!(area_of(&render(&results[0].1, 1, SCALE), RED).is_none());
+        assert!(area_of(&render(&results[0].1, 2, SCALE), RED).is_some());
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn invalid_edits_are_refused(pool: PgPool) {
     let lab = Lab::new(pool, &[]).await;
     let (job, _) = lab.job("edit", &[("a.pdf", &numbered("H", 2))]).await;

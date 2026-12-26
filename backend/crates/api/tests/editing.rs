@@ -18,7 +18,11 @@ const PNG: &[u8] =
 \0\0\0\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\0\x05\0\x01\xff\x89\x99=\x1d\0\0\0\0IEND\xaeB`\x82";
 
 async fn editor(app: &TestApp) -> Client {
-    let client = app.create_job("edit").await;
+    with_document(app, "edit").await
+}
+
+async fn with_document(app: &TestApp, tool: &str) -> Client {
+    let client = app.create_job(tool).await;
     let reply = app.upload(&client, "surat.pdf", PDF_MIME, PDF).await;
     assert_eq!(reply.status, StatusCode::CREATED);
     client
@@ -102,6 +106,32 @@ async fn editor_images_belong_to_their_job(pool: PgPool) {
     app.upload_to(&other, "images", "a.png", "image/png", PNG)
         .await
         .assert_error(StatusCode::GONE, "JOB_EXPIRED");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_tools_with_pictures_accept_them(pool: PgPool) {
+    let app = TestApp::new(pool, &[]).await;
+    let signer = with_document(&app, "sign").await;
+    let id = picture(&app, &signer).await;
+    let mut signed = image(&id);
+    // Permintaan milik tool lain tidak boleh lewat walaupun isinya sama.
+    app.process(&signer, &signed)
+        .await
+        .assert_error(StatusCode::UNPROCESSABLE_ENTITY, "INVALID_OPTIONS");
+    signed["tool"] = json!("sign");
+    assert_eq!(
+        app.process(&signer, &signed).await.status,
+        StatusCode::ACCEPTED
+    );
+
+    let marker = with_document(&app, "watermark").await;
+    app.upload_to(&marker, "images", "a.png", "image/png", PNG)
+        .await
+        .assert_error(StatusCode::NOT_FOUND, "NOT_FOUND");
+    signed["tool"] = json!("watermark");
+    app.process(&marker, &signed)
+        .await
+        .assert_error(StatusCode::UNPROCESSABLE_ENTITY, "INVALID_OPTIONS");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

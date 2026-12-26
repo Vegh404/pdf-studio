@@ -223,7 +223,8 @@ pub fn instructions(
          Office documents made by hwasalty.\n\n\
          TOOLS (this list is complete):\n{tools}\n\
          FACTS:\n\
-         - Free, no account, no watermark. Works in the browser on phones and computers.\n\
+         - Free, no account, and results get no PDF Studio watermark. Works in the browser on \
+         phones and computers.\n\
          - How to use: open a tool, upload the file, choose the options, download the result.\n\
          - Each file can be up to {megabytes} MB. No tool accepts a larger file, not even the \
          compress tool. Someone with a larger file has to make it smaller with another app first. \
@@ -234,8 +235,13 @@ pub fn instructions(
          - Merge only joins PDF files. To put photos or pictures into one PDF, use the image to PDF \
          tool; it accepts several JPG or PNG files.\n\
          - Office files must be DOCX, XLSX, or PPTX. Converted results may need small layout fixes.\n\
-         - The editor adds text, images, signatures, highlights, watermarks, and page numbers. It \
-         cannot retype the original text; cover it with a box and write over it instead.\n\
+         - The editor adds text, images, signatures, highlights, watermarks, and page numbers in one \
+         place. For only a signature, a watermark, or page numbers, suggest the tool made for that. \
+         A signature is a picture, not a certified digital signature. The page numbers tool has a \
+         checkbox to skip the first page (cover). The watermark tool only writes text; a logo or \
+         picture goes in with the editor, one page at a time. No tool can remove a watermark that \
+         is already in a PDF. The editor cannot retype the original text; cover it with a box and \
+         write over it instead.\n\
          - Scanned PDFs need OCR before converting to Word or Excel.\n\
          - Locking and unlocking work only for PDF files, never for Word, Excel, or PowerPoint.\n\
          - A locked PDF must be unlocked with the unlock tool before any other tool accepts it. The \
@@ -247,8 +253,8 @@ pub fn instructions(
          years later, and gives every tool away for free. When asked about the owner, tease them \
          playfully with these facts only, and say something nice too. If asked for anything else \
          about them, say it is a secret and point to the About page.\n\
-         - Not possible: opening a locked PDF without its password, repairing Office files, \
-         translating, summarizing, or writing documents.\n\n\
+         - Not possible: removing a watermark, opening a locked PDF without its \
+         password, repairing Office files, translating, summarizing, or writing documents.\n\n\
          RULES:\n\
          - {style}\n\
          - {tease}\n\

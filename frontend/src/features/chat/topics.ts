@@ -37,9 +37,19 @@ const TOPICS: [TopicId, RegExp][] = [
   ],
   ['repair', /perbaik|benerin|betulin|rusak|corrupt|repair|damaged|broken|\bfix\b/],
   ['failed', /gagal|error|eror|fail|not working|doesn t work|macet|stuck/],
+  // "Ada watermark gak" bertanya soal hasil di sini, jadi hanya permintaan yang ditangkap.
+  [
+    'watermark',
+    /(tambah|pasang|kasih|beri|bikin|buat|cara|hapus|hilang|ilang|add|put|insert|create|make|how|remove|delete).*watermark|^watermark pdf/,
+  ],
+  ['sign', /tanda ?tangan|\bttd\b|\bsign(ature|ed|ing)?\b(?! ?(in|up)\b)/],
+  [
+    'numbers',
+    /nom[oe]r(in|i)? (halaman|pdf)|(halaman|pdf).*(di|ber)?nom[oe]r|page numbers?|number\w* .*pages?/,
+  ],
   [
     'edit',
-    /(tambah|sisip|taruh|pasang|kasih|beri|add|insert|put|place).*(gambar|foto|logo|teks|tulisan|text|image|picture|tanda tangan|ttd|sign|watermark|nomor|number)/,
+    /(tambah|sisip|taruh|pasang|kasih|beri|add|insert|put|place).*(gambar|foto|logo|teks|tulisan|text|image|picture)/,
   ],
   ['compress', /ompres|compress|ecil|kegede|kebesar|reduce|smaller|shrink/],
   [
@@ -79,10 +89,7 @@ const TOPICS: [TopicId, RegExp][] = [
   ['free', /gratis|bayar|biaya|harga|langganan|watermark|free|cost|price|\bpay|subscri/],
   ['merge', /gabung|satukan|jadi(kan)? satu|merge|combin|\bjoin/],
   ['split', /pisah|misah|pecah|potong|split|separat|extract|ambil halaman|ekstrak/],
-  [
-    'edit',
-    /edit|teks|tulis|nulis|tanda tangan|\bttd\b|\bsign|stabilo|highlight|coret|crop|nomor halaman|page number|annotat|isi formulir|fill/,
-  ],
+  ['edit', /edit|teks|tulis|nulis|stabilo|highlight|coret|crop|annotat|isi formulir|fill/],
   // Keluhan umum, setelah topik yang lebih jelas tidak ada yang cocok.
   [
     'failed',
@@ -158,6 +165,9 @@ export const TOPIC_LINKS: Partial<Record<TopicId, LinkId[]>> = {
   organize: ['organize'],
   compress: ['compress'],
   edit: ['edit'],
+  sign: ['sign'],
+  watermark: ['watermark'],
+  numbers: ['page-numbers'],
   ocr: ['ocr'],
   password: ['unlock', 'lock'],
   repair: ['repair'],
@@ -182,8 +192,11 @@ export const SUGGESTED: TopicId[] = [
   'limits',
   'privacy',
   'edit',
+  'sign',
   'ocr',
   'free',
+  'watermark',
+  'numbers',
   'password',
   'repair',
   'failed',

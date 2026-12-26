@@ -10,10 +10,13 @@ it('baru dianggap tersimpan setelah server selesai membuat PDF', async () => {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
   const sizes = [{ width: 100, height: 100 }];
-  const { result, rerender } = renderHook(({ completed }) => useEditor(sizes, 'job-1', completed), {
-    wrapper,
-    initialProps: { completed: null as ProcessOptions | null },
-  });
+  const { result, rerender } = renderHook(
+    ({ completed }) => useEditor('edit', sizes, 'job-1', completed),
+    {
+      wrapper,
+      initialProps: { completed: null as ProcessOptions | null },
+    },
+  );
   const leaving = () => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);

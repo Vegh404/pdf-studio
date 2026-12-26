@@ -87,6 +87,36 @@ export const PAGES: Record<string, Record<PageLanguage, PageText>> = {
       'Add text, images, signatures, highlights, watermarks, and page numbers to a PDF in your browser.',
     ],
   ),
+  '/tools/sign': page(
+    [
+      'Tanda Tangan PDF Online Gratis',
+      'Gambar tanda tangan dengan jari atau mouse, atau pakai gambar, lalu taruh di PDF. Gratis dan tanpa akun.',
+    ],
+    [
+      'Sign PDF Online Free',
+      'Draw your signature with a finger or mouse, or use a picture, and place it on a PDF. Free and without an account.',
+    ],
+  ),
+  '/tools/watermark': page(
+    [
+      'Beri Watermark di PDF Online Gratis',
+      'Tambahkan tulisan seperti RAHASIA atau DRAF di setiap halaman PDF, lengkap dengan pratinjau. Gratis dan tanpa akun.',
+    ],
+    [
+      'Add Watermark to PDF Online Free',
+      'Put text such as CONFIDENTIAL or DRAFT on every page of a PDF, with a live preview. Free and without an account.',
+    ],
+  ),
+  '/tools/page-numbers': page(
+    [
+      'Tambah Nomor Halaman PDF Online Gratis',
+      'Beri nomor halaman di PDF: pilih posisi, angka awal, dan lewati sampul bila perlu. Gratis dan tanpa akun.',
+    ],
+    [
+      'Add Page Numbers to PDF Online Free',
+      'Number the pages of a PDF: choose the position and first number, and skip the cover if needed. Free and without an account.',
+    ],
+  ),
   '/tools/ocr': page(
     [
       'OCR PDF Online Gratis: Hasil Scan Jadi Teks',

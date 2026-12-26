@@ -196,6 +196,9 @@ export const id = {
       organize: 'Atur Halaman',
       compress: 'Kompres PDF',
       edit: 'Edit PDF',
+      sign: 'Tanda Tangan PDF',
+      watermark: 'Watermark PDF',
+      'page-numbers': 'Nomor Halaman',
       ocr: 'OCR',
       repair: 'Perbaiki PDF',
       lock: 'Kunci PDF',
@@ -293,6 +296,21 @@ export const id = {
         question: 'Di PDF bisa ngedit apa aja?',
         answer: () =>
           'Bisa nambah teks, gambar, tanda tangan, stabilo, watermark, sama nomor halaman. Teks aslinya nggak bisa diketik ulang, tapi bisa kamu tutup pakai kotak terus tulis teks baru di atasnya.',
+      },
+      sign: {
+        question: 'Bisa tanda tangan di PDF?',
+        answer: () =>
+          'Bisa dong! Buka Tanda Tangan PDF, coret-coret tanda tanganmu pakai jari atau mouse, terus geser ke tempat yang pas. Punya gambarnya? Bisa dipakai juga. Tapi ini cuma gambar ya, bukan tanda tangan digital bersertifikat.',
+      },
+      watermark: {
+        question: 'Cara kasih watermark gimana?',
+        answer: () =>
+          'Pakai Watermark PDF! Tulis teksnya, atur warna sama kepekatannya, nanti langsung nempel di semua halaman. Kalau mau ngehapus watermark yang udah ada, itu belum bisa ya.',
+      },
+      numbers: {
+        question: 'Bisa kasih nomor halaman?',
+        answer: () =>
+          'Bisa! Buka Nomor Halaman, pilih posisinya, terus mau mulai dari angka berapa. Sampulnya juga bisa dilewati biar nggak ikut dinomori.',
       },
       ocr: {
         question: 'Kalau PDF-nya hasil scan gimana?',
@@ -722,7 +740,7 @@ export const id = {
     rotateLeft: 'Putar halaman ke kiri',
     rotateRight: 'Putar halaman ke kanan',
     removePage: 'Hapus halaman ini',
-    cropAll: 'Terapkan ke semua halaman',
+    applyAll: 'Terapkan ke semua halaman',
     cropRemove: 'Batalkan crop',
     numbersAdd: 'Tambahkan nomor halaman',
     numbersRemove: 'Hapus nomor halaman',
@@ -739,6 +757,7 @@ export const id = {
       place: 'Posisi',
       start: 'Mulai dari',
       withTotal: 'Sertakan jumlah halaman',
+      skipFirst: 'Lewati halaman pertama (sampul)',
     },
     fonts: { sans: 'Tanpa kait (mirip Arial)', serif: 'Berkait (mirip Times)', mono: 'Mesin tik' },
     places: {
@@ -764,6 +783,34 @@ export const id = {
     unsupported: (characters: string) =>
       `Karakter ini belum didukung font editor: ${characters}. Hapus dulu sebelum menyimpan.`,
     fontsFailed: 'Font editor gagal dimuat.',
+  },
+  sign: {
+    intro: 'Taruh tanda tangan di PDF',
+    notes: [
+      'Hasilnya gambar tanda tangan, bukan tanda tangan digital bersertifikat.',
+      'Gambarnya baru dikirim ke server saat Anda menyimpan, lalu terhapus otomatis bersama dokumennya.',
+      'Jika PDF ini sudah punya tanda tangan digital, tanda tangan digital itu menjadi tidak berlaku.',
+      'Isian formulir dan komentar di halaman yang ditandatangani menjadi bagian tetap halaman itu.',
+    ],
+    open: 'Buat tanda tangan',
+    resume: 'Lanjutkan',
+  },
+  watermark: {
+    examples: ['RAHASIA', 'DRAF', 'SALINAN'],
+    examplesLabel: 'Contoh teks',
+    notes: [
+      'Tulisan yang terlalu panjang mengecil sendiri supaya muat di halaman.',
+      'Watermark menandai dokumen, bukan mengunci. Orang yang punya alat edit PDF masih bisa menghapusnya.',
+      'Isian formulir dan komentar menjadi bagian tetap halamannya.',
+    ],
+    run: 'Pasang watermark',
+  },
+  pageNumbers: {
+    notes: [
+      'Nomor ditulis di atas isi halaman. Jika halamannya sudah bernomor, pilih posisi lain supaya tidak bertumpuk.',
+      'Isian formulir dan komentar di halaman yang diberi nomor menjadi bagian tetap halaman itu.',
+    ],
+    run: 'Pasang nomor halaman',
   },
   ocr: {
     languages: 'Bahasa dokumen',

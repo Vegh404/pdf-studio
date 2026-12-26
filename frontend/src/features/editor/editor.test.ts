@@ -9,14 +9,17 @@ import {
   boxOf,
   cleanText,
   moveItem,
+  NEW_NUMBERING,
   newDraft,
   NUMBER_PLACES,
   pageStamps,
+  placeOn,
   resizeItem,
   textSize,
   toPages,
   unsupportedCharacters,
   type Draft,
+  type ImageItem,
   type Item,
   type TextItem,
 } from './model';
@@ -143,7 +146,14 @@ describe('posisi', () => {
     for (const rotate of TURNS) {
       const { width, height } = turnedSize(PAGE, rotate);
       for (const place of NUMBER_PLACES) {
-        const numbering = { place, start: 7, withTotal: true, size: 12, color: '#000000' };
+        const numbering = {
+          place,
+          start: 7,
+          withTotal: true,
+          size: 12,
+          color: '#000000',
+          skipFirst: false,
+        };
         const [stamp] = pageStamps({ ...withItems([], { rotate }), numbering }, 0, FONTS);
         if (!stamp) throw new Error('tidak ada nomor');
         expect(stamp.text).toBe('7 / 7');
@@ -270,6 +280,7 @@ describe('riwayat dan ekspor', () => {
       place: 'top-left',
       start: 1,
       withTotal: false,
+      skipFirst: false,
       size: 10,
       color: '#000000',
     } as const;
@@ -286,6 +297,39 @@ describe('riwayat dan ekspor', () => {
     expect(page?.objects[0]).toMatchObject({ x: 1.23, text: 'HHH' });
     expect(page?.objects[1]).toMatchObject({ multiply: true });
     expect(page?.objects[3]).toMatchObject({ file_id: 'file-1' });
+  });
+
+  it('melewati sampul saat memberi nomor', () => {
+    const numbering = { ...NEW_NUMBERING, withTotal: true, skipFirst: true };
+    const numbers = (pages: number) => {
+      const draft = { ...newDraft(Array.from({ length: pages }, () => PAGE)), numbering };
+      return draft.sheets.map((_, index) => pageStamps(draft, index, FONTS)[0]?.text);
+    };
+    expect(numbers(3)).toEqual([undefined, '1 / 2', '2 / 2']);
+    expect(numbers(1)).toEqual(['1 / 1']);
+  });
+
+  it('menyalin gambar ke halaman lain tanpa keluar dari tepinya', () => {
+    const item: ImageItem = {
+      id: 'g',
+      type: 'image',
+      asset: 'ttd',
+      x: 500,
+      y: 760,
+      width: 100,
+      height: 40,
+      angle: 0,
+      opacity: 1,
+    };
+    expect(placeOn(item, PAGE, PAGE)).toMatchObject({ x: 500, y: 760, width: 100, height: 40 });
+    // Tetap di sudut kanan bawah di halaman mendatar, dan mengecil di halaman yang sangat sempit.
+    expect(placeOn(item, PAGE, { width: 800, height: 600 })).toMatchObject({ x: 700, y: 560 });
+    expect(placeOn(item, PAGE, { width: 50, height: 600 })).toMatchObject({
+      x: 0,
+      y: 580,
+      width: 50,
+      height: 20,
+    });
   });
 
   it('membersihkan teks tempelan', () => {
