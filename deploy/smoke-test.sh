@@ -40,6 +40,23 @@ expect "missing asset" "$(status "$base/assets/missing.js")" 404
 request "$base/data/jobs/.pdf-studio-storage" | grep -q '<div id="root"' || fail "unexpected answer for a storage path"
 pass "storage is not served"
 
+page() { request "$@" | tr -d '\n'; }
+grep -q '<html lang="id">.*<title>Gabung PDF' <<< "$(page "$base/tools/merge?lang=id")" || fail "Indonesian page for search engines"
+english=$(page "$base/tools/merge")
+grep -q '<html lang="en">.*<title>Merge PDF' <<< "$english" || fail "English page for search engines"
+grep -q '<title>PDF Studio:' <<< "$(page "$base/")" || fail "title of the home page"
+grep -q '<title>Gabung PDF' <<< "$(page -A WhatsApp/2 "$base/tools/merge")" || fail "link preview"
+for file in robots.txt sitemap.xml; do
+  answer=$(page "$base/$file")
+  grep -q '/sitemap.xml\|/tools/merge?lang=id' <<< "$answer" || fail "$file"
+  if grep -q 'admin\|site\.invalid' <<< "$answer"; then fail "$file: unexpected address"; fi
+done
+if grep -q 'site\.invalid' <<< "$english"; then fail "address of the site"; fi
+for path in /admin /admin/overview; do
+  request -D - -o /dev/null "$base$path" | grep -qi '^x-robots-tag: noindex' || fail "$path can be indexed"
+done
+pass "search engines"
+
 # run <tool> <options> <type> <result file> <input file>...
 run() {
   local tool=$1 options=$2 type=$3 result=$4 id token file ids='' answer state output

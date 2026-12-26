@@ -7,6 +7,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Chat } from '../features/chat/Chat';
 import { useOnline } from '../lib/online';
 import { useTheme } from '../lib/theme';
+import { usePageMeta } from '../lib/usePageMeta';
 
 /** Setiap nama bahasa ditulis dalam bahasanya sendiri, supaya selalu dikenali penuturnya. */
 export function LanguageSwitch() {
@@ -82,6 +83,7 @@ export function Layout() {
   const address = pathname + (search === '?category=convert' ? search : '');
   const home = pathname === '/';
   const online = useOnline();
+  usePageMeta(pathname);
 
   useEffect(() => {
     window.scrollTo(0, 0);

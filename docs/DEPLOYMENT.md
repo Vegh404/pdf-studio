@@ -71,6 +71,10 @@ CLOUDFLARE_API_TOKEN=<token>
 
 Questions are then sent to Cloudflare; the chat and the privacy page say so. `ASSISTANT_DAILY_LIMIT` (150) keeps usage near the free daily allowance. When the limit is reached or the service fails, the chat falls back to its prepared answers.
 
+### Search engines
+
+The build writes a title and description for each page in both languages, `sitemap.xml`, and `robots.txt`; the texts are in `frontend/src/lib/pages.ts`. Nginx fills in the domain, so nothing has to be configured. Submit `https://<domain>/sitemap.xml` in Google Search Console. The admin pages and the API are marked `noindex`.
+
 ## 2. Try it without a domain
 
 From your own computer, open a tunnel and visit <http://localhost:8200>:

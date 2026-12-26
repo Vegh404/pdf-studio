@@ -18,11 +18,15 @@ export const LANGUAGES: { value: Language; label: string; name: string }[] = [
 const DICTIONARIES: Record<Language, Dictionary> = { id, en };
 const STORAGE_KEY = 'pdf-studio-language';
 
-/** Pilihan tersimpan lebih dulu, lalu bahasa browser. */
+const isLanguage = (value: string | null): value is Language => value === 'id' || value === 'en';
+
+/** `?lang=` dari mesin pencari lebih dulu, lalu pilihan tersimpan, lalu bahasa browser. */
 export function detectLanguage(): Language {
+  const linked = new URLSearchParams(window.location.search).get('lang');
+  if (isLanguage(linked)) return linked;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'id' || saved === 'en') return saved;
+    if (isLanguage(saved)) return saved;
   } catch {
     // Penyimpanan bisa diblokir browser.
   }
@@ -44,6 +48,12 @@ export const getLanguage = () => current;
 export function setLanguage(language: Language) {
   current = language;
   document.documentElement.lang = language;
+  // Tanpa ini, bahasa di alamat mengalahkan pilihan pengguna saat halaman dimuat ulang.
+  const address = new URL(window.location.href);
+  if (address.searchParams.has('lang')) {
+    address.searchParams.delete('lang');
+    window.history.replaceState(window.history.state, '', address);
+  }
   try {
     localStorage.setItem(STORAGE_KEY, language);
   } catch {

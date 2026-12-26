@@ -11,5 +11,12 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "pdfAssets.ts", "pwa.ts", "security.ts"]
+  "include": [
+    "vite.config.ts",
+    "pages.ts",
+    "src/lib/pages.ts",
+    "pdfAssets.ts",
+    "pwa.ts",
+    "security.ts"
+  ]
 }

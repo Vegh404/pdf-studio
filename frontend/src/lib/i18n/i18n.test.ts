@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { detectLanguage } from '.';
+import { detectLanguage, setLanguage } from '.';
 import { errorMessage } from '../api';
 import { en } from './en';
 import { id } from './id';
@@ -37,6 +37,12 @@ describe('bahasa', () => {
     }
     localStorage.setItem('pdf-studio-language', 'id');
     expect(detectLanguage()).toBe('id');
+    window.history.replaceState(null, '', '/tools?category=convert&lang=en');
+    expect(detectLanguage()).toBe('en');
+    // Memilih sendiri menghapus bahasa dari alamat, tetapi tidak bagian lainnya.
+    setLanguage('id');
+    expect(window.location.search).toBe('?category=convert');
+    window.history.replaceState(null, '', '/');
   });
 
   it('tidak menyisakan teks Indonesia di kamus Inggris', () => {
