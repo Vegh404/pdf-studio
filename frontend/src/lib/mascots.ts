@@ -12,6 +12,23 @@ const [chibiDark = chibi] = Object.values(
 export const HERO = { light: hero, dark: heroDark };
 export const CHIBI = { light: chibi, dark: chibiDark };
 
+/** Latar halaman tool. Tanpa gambarnya, pemandangan biasa yang tampil. */
+const scenes = import.meta.glob<string>('../assets/scene*.webp', {
+  eager: true,
+  import: 'default',
+});
+const scene = scenes['../assets/scene.webp'];
+export const SCENE = {
+  light: scene,
+  dark: scenes['../assets/scene-dark.webp'] ?? scene,
+  small: scenes['../assets/scene-small.webp'],
+};
+
+/** Lavi berdiri di halaman Tentang. Tanpa gambarnya, halaman itu tampil seperti biasa. */
+export const [ADMIRER] = Object.values(
+  import.meta.glob<string>('../assets/admirer.webp', { eager: true, import: 'default' }),
+);
+
 /** Lavi, penjawab pertanyaan. Tanpa gambarnya, chibi yang tampil. */
 const lavi = import.meta.glob<string>('../assets/helper*.webp', {
   eager: true,
@@ -21,4 +38,6 @@ const pick = (name: string, fallback: string) => lavi[`../assets/${name}.webp`] 
 export const LAVI = {
   full: { light: pick('helper', chibi), dark: pick('helper-dark', chibi) },
   face: { light: pick('helper-face', chibi), dark: pick('helper-face-dark', chibi) },
+  /** Foto profil di dalam obrolan. */
+  avatar: pick('helper-avatar', chibi),
 };

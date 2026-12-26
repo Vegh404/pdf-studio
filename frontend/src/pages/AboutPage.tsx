@@ -50,7 +50,7 @@ function ProfileLink(props: { icon: ReactNode; name: string; handle: string; url
 export function AboutPage() {
   const t = useText();
   return (
-    <article className="glass mx-auto mt-10 max-w-4xl rounded-3xl p-6 sm:p-10">
+    <article className="glass mx-auto mt-10 max-w-4xl rounded-3xl p-6 sm:p-10 xl:max-2xl:max-w-3xl [.beside-admirer>&]:xl:mr-0">
       <div className={portrait && 'items-center gap-8 md:grid md:grid-cols-[1fr_20rem]'}>
         <div>
           <h1 className="title-gradient w-fit pb-1 text-4xl leading-tight font-extrabold tracking-tight text-balance sm:text-5xl">
@@ -101,6 +101,11 @@ export function AboutPage() {
         <p className="font-bold">{t.about.motto}</p>
       </div>
       <p className="mt-4 -rotate-2 font-hand text-4xl text-brand">— Hwasalty</p>
+
+      <div className="mt-10 rounded-2xl border border-line bg-surface p-5">
+        <h2 className="font-bold">{t.about.artTitle}</h2>
+        <p className="mt-1 leading-relaxed text-muted">{t.about.art}</p>
+      </div>
 
       <h2 className="mt-10 text-lg font-bold">{t.about.findMe}</h2>
       <ul className="mt-3 flex flex-wrap gap-3">

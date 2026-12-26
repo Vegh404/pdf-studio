@@ -152,6 +152,8 @@ export const en: Dictionary = {
     ],
     motto: 'Made with passion, shared with everyone.',
     portfolio: 'Portfolio',
+    artTitle: 'About Lavi',
+    art: 'Honestly, I can’t draw. The Lavi character you see on this site was generated with AI, not drawn by me.',
     findMe: 'Find me here',
     newTab: '(opens in a new tab)',
   },
@@ -206,10 +208,15 @@ export const en: Dictionary = {
             ? 'I’m Lavi, the PDF Studio mascot. I’m not a person. Common questions have prepared answers, and I use AI for the rest, so I can be wrong sometimes.'
             : 'I’m Lavi, the PDF Studio mascot. I’m not a person and not an AI. My answers were written in advance, so I only know about PDF Studio.',
       },
+      tease: {
+        question: 'Are you making fun of me?',
+        answer: () =>
+          'Maybe a little, bleh! :P Just kidding, my face simply looks like this. So, which PDF are we fixing today?',
+      },
       maker: {
         question: 'Who made PDF Studio?',
         answer: () =>
-          'PDF Studio is made by hwasalty. The story and contacts are on the About page.',
+          'That would be hwasalty: glasses, hoodie, tries to look cool, but can’t draw at all, so I had to be made with AI. This site was a little dream from college and only took years to finish. No rush, boss! Still, every tool is free, so I’ll allow it. Don’t tell anyone I said this, bleh!',
       },
       start: {
         question: 'How does it work?',

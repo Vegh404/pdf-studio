@@ -4,7 +4,9 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { LANGUAGES, setLanguage, useLanguage, useText } from '../lib/i18n';
 import { ColorThemePicker } from './ColorThemePicker';
 import { ErrorBoundary } from './ErrorBoundary';
+import { Admirer, Scene } from './Scene';
 import { Chat } from '../features/chat/Chat';
+import { ADMIRER, SCENE } from '../lib/mascots';
 import { useOnline } from '../lib/online';
 import { useTheme } from '../lib/theme';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -82,6 +84,8 @@ export function Layout() {
   const open = menuAt === key;
   const address = pathname + (search === '?category=convert' ? search : '');
   const home = pathname === '/';
+  const scene = SCENE.light !== undefined && /^\/tools(\/|$)/.test(pathname);
+  const admired = ADMIRER !== undefined && pathname === '/about';
   const online = useOnline();
   usePageMeta(pathname);
 
@@ -91,6 +95,8 @@ export function Layout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {scene && <Scene />}
+      {admired && <Admirer />}
       <a
         href="#konten"
         className="sr-only z-30 rounded-lg bg-brand px-4 py-2 text-on-brand focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
@@ -152,10 +158,15 @@ export function Layout() {
       )}
       <main
         id="konten"
-        className={`mx-auto w-full flex-1 overflow-x-clip px-4 sm:px-6 ${home ? 'max-w-[1600px]' : 'max-w-6xl'}`}
+        className={`mx-auto w-full flex-1 overflow-x-clip px-4 sm:px-6 ${home ? 'max-w-[1600px]' : scene || admired ? 'max-w-6xl xl:max-w-[1600px]' : 'max-w-6xl'}`}
       >
         <ErrorBoundary key={pathname}>
-          <Outlet />
+          {/* Di halaman bergambar, sisi kanan milik Lavi. */}
+          <div
+            className={`page-enter ${scene ? 'xl:max-w-[62%]' : admired ? 'beside-admirer' : ''}`}
+          >
+            <Outlet />
+          </div>
         </ErrorBoundary>
       </main>
       <footer className="mt-16 border-t border-line/70 bg-glass">

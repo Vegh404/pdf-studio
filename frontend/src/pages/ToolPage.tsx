@@ -35,7 +35,7 @@ export function ToolPage() {
 
   const category = CATEGORIES[tool.category];
   return (
-    <div className="mx-auto max-w-3xl pt-10">
+    <div className="fade-in mx-auto max-w-3xl pt-10">
       <Link to="/tools" className="text-sm font-semibold text-muted hover:text-ink">
         {t.tools.all}
       </Link>

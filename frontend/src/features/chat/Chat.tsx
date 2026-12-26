@@ -42,11 +42,15 @@ function useFacts() {
   };
 }
 
-function Face() {
+function Face({ size }: { size: string }) {
   return (
-    <span className="size-9 shrink-0 overflow-hidden rounded-full bg-brand/20">
-      <ThemedImage images={LAVI.face} alt="" width={192} height={192} className="relative" />
-    </span>
+    <img
+      src={LAVI.avatar}
+      alt=""
+      width={256}
+      height={256}
+      className={`shrink-0 self-start rounded-full object-cover ${size}`}
+    />
   );
 }
 
@@ -89,7 +93,7 @@ function Panel({ history, facts, ask, close }: PanelProps) {
       className="fixed inset-x-2 bottom-2 z-30 flex h-[34rem] max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-card outline-none sm:left-auto sm:w-96 lg:right-6 lg:bottom-6"
     >
       <header className="flex items-center gap-3 border-b border-line bg-brand/10 px-4 py-2.5">
-        <Face />
+        <Face size="size-15" />
         <div className="leading-tight">
           <p className="font-extrabold">{t.chat.title}</p>
           <p className="text-xs text-muted">{t.chat.role}</p>
@@ -129,7 +133,7 @@ function Panel({ history, facts, ask, close }: PanelProps) {
                 {typed ?? reply?.question}
               </p>
               <div className="mt-3 flex items-start gap-2">
-                <Face />
+                <Face size="size-12" />
                 <div className="min-w-0 rounded-2xl rounded-tl-md bg-brand/10 px-4 py-2.5">
                   <p className="break-words">
                     {ai === 'pending' ? (

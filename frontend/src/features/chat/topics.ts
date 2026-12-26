@@ -19,6 +19,15 @@ const TOPICS: [TopicId, RegExp][] = [
     /(siapa|nama) (kamu|namamu|anda)|(kamu|anda) (siapa|robot|manusia|ai)\b|namamu|lavi (itu )?siapa|siapa (itu )?lavi|who (are you|is lavi)|your name|are you (an? )?(ai|robot|bot|human|real)/,
   ],
   [
+    'tease',
+    /ngolok|olok|ledek|ngejek|mengejek|nyebelin|jail|\bwle+|(making fun|laugh\w*|mock\w*|teas\w*).*(me|us)\b|\bmean to me/,
+  ],
+  // Orangnya, bukan apa yang bisa dilihatnya; yang itu dijawab topik privasi.
+  [
+    'maker',
+    /^(?!.*(li?h?at|baca|buka|akses|intip|file|dokumen|data|read|see|open|access|view|document)).*(\bowner|pemilik|majikan|\bbos(s|mu)?\b|pencipta)/,
+  ],
+  [
     'maker',
     /(yang|yg) (buat|bikin|membuat)|pembuat|pengembang|hwasalty|kontak|hubungi|lapor|who (made|built|created)|creator|developer|contact|report a/,
   ],

@@ -199,6 +199,51 @@
   .glass {
     @apply border border-line/70 bg-glass shadow-card backdrop-blur-md;
   }
+  /* Pekat di belakang tulisan, tipis di sisi kanan tempat Lavi duduk. */
+  .scene-veil {
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--canvas) 84%, transparent) 47%,
+      color-mix(in srgb, var(--canvas) 12%, transparent) 70%
+    );
+  }
+  .dark .scene-veil {
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--canvas) 90%, transparent) 47%,
+      color-mix(in srgb, var(--canvas) 48%, transparent) 70%
+    );
+  }
+  /* Lavi di sisi kanan halaman Tentang, tidak lebih lebar dari ruang di samping kartu. */
+  @media (min-width: 80rem) {
+    :root {
+      --stage: min(100vw, 110rem);
+      --admirer: min((100dvh - 11rem) * 2 / 3, var(--stage) - 51rem);
+    }
+    .admirer {
+      position: fixed;
+      right: calc((100vw - var(--stage)) / 2);
+      bottom: 0;
+      z-index: -1;
+      width: var(--admirer);
+    }
+    /* Kartu lebih sempit daripada panggung, jadi selisihnya dikurangkan. */
+    .beside-admirer {
+      padding-right: calc(var(--admirer) - max(0px, var(--stage) - 100rem) / 2);
+    }
+  }
+  @media (min-width: 96rem) {
+    :root {
+      --admirer: min((100dvh - 11rem) * 2 / 3, var(--stage) - 59rem);
+    }
+  }
+  /* Halaman yang baru dibuka naik sedikit sambil muncul. */
+  .page-enter {
+    animation: page-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .fade-in {
+    animation: fade-in 0.5s ease-out backwards;
+  }
   .title-gradient {
     background: var(--title);
     background-clip: text;
@@ -229,6 +274,19 @@
   }
   .bob {
     animation: bob 4s ease-in-out infinite;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 

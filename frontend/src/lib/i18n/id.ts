@@ -165,6 +165,8 @@ export const id = {
     ],
     motto: 'Dibuat sepenuh hati, dibagikan untuk semua.',
     portfolio: 'Portofolio',
+    artTitle: 'Soal karakter Lavi',
+    art: 'Jujur, aku nggak bisa gambar. Jadi karakter Lavi yang kamu lihat di web ini hasil generate AI, bukan gambar buatanku sendiri.',
     findMe: 'Temukan aku di sini',
     newTab: '(terbuka di tab baru)',
   },
@@ -222,10 +224,15 @@ export const id = {
             ? 'Aku Lavi, maskotnya PDF Studio! Aku bukan orang. Pertanyaan umum udah kusiapin jawabannya, sisanya kujawab pakai AI. Jadi kadang aku bisa salah ya.'
             : 'Aku Lavi, maskotnya PDF Studio! Aku bukan orang dan bukan AI. Jawabanku udah disiapin dari awal, jadi aku cuma ngerti soal PDF Studio.',
       },
+      tease: {
+        question: 'Kok kamu ngolok sih?',
+        answer: () =>
+          'Bairin, wleee! :P Bercanda kok, mukaku emang begini dari sananya. Jadi, PDF mana nih yang mau diberesin?',
+      },
       maker: {
         question: 'Siapa yang bikin PDF Studio?',
         answer: () =>
-          'Yang bikin hwasalty. Cerita sama kontaknya ada di halaman Tentang, mampir aja!',
+          'Owner-ku namanya hwasalty. Orangnya berkacamata, sok cool pakai hoodie, tapi disuruh gambar nyerah, makanya aku dibikin pakai AI wkwk. Web ini mimpi kecilnya dari zaman kuliah, jadinya baru bertahun-tahun kemudian. Lama amat, bos! Tapi baik kok, semua tool-nya digratisin. Jangan bilang-bilang aku ngomong gini ya, wleee!',
       },
       start: {
         question: 'Cara pakainya gimana?',
